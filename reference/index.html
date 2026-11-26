@@ -1,0 +1,286 @@
+<title>Armure Film Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;700&display=swap">
+<style>
+/* Layout: full-bleed studio stage, brand top-left, stage caption bottom-left, controls bottom-right */
+:root{
+  --night:#070c1f; --navy:#0f1a3a; --mustard:#f2c14e; --bone:#ece7dc; --steel:#8d96b3; --chip:#c64a2c;
+  --display:"Archivo Black","Arial Black",system-ui,sans-serif;
+  --body:"Archivo",system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--night);color:var(--bone);font-family:var(--body);overflow:hidden}
+#stage{position:fixed;inset:0;display:block;width:100%;height:100%}
+.ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
+  padding-block:calc(env(safe-area-inset-top,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 20px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.brand{font-family:var(--display);font-size:clamp(20px,3vw,28px);letter-spacing:.06em}
+.brand span{color:var(--mustard)}
+.tag{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--steel);margin-top:4px}
+.meter{text-align:right;font-variant-numeric:tabular-nums}
+.meter b{display:block;font-family:var(--display);font-size:clamp(28px,5vw,44px);line-height:1;color:var(--mustard)}
+.meter.bad b{color:var(--chip)}
+.meter small{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--steel)}
+.bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.cap{max-width:30ch}
+.step{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--mustard)}
+.cap h1{font-family:var(--display);font-size:clamp(26px,5vw,52px);line-height:1;margin:6px 0 8px;text-wrap:balance;font-weight:400}
+.cap p{margin:0;color:var(--steel);font-size:15px;line-height:1.45}
+.ctrls{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap}
+button{font:600 13px var(--body);letter-spacing:.06em;text-transform:uppercase;border-radius:2px;padding:11px 16px;cursor:pointer;
+  background:transparent;color:var(--bone);border:1px solid color-mix(in srgb,var(--bone) 35%,transparent)}
+button.on{background:var(--mustard);color:var(--night);border-color:var(--mustard)}
+button:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
+.credit{font-size:11px;color:var(--steel);opacity:.7;margin-top:6px;max-width:34ch}
+.loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--steel);font-size:13px;letter-spacing:.16em;text-transform:uppercase;pointer-events:none}
+</style>
+
+<canvas id="stage" aria-label="3D car with Armure paint protection film being installed and hit by road debris"></canvas>
+<div class="loading" id="loading">Loading car</div>
+<div class="ui">
+  <div class="top">
+    <div><div class="brand">ARM<span>U</span>RE</div><div class="tag">The ultimate protection</div><div class="credit">Car model: "Mercedes-Benz 300 SL Gullwing" by Lexyc16, CC BY 4.0</div></div>
+    <div class="meter" id="meter"><b id="hits">0</b><small>Hits taken</small><b id="chips" style="margin-top:10px">0</b><small>Paint chips</small></div>
+  </div>
+  <div class="bottom">
+    <div class="cap"><div class="step" id="step">01 / Bare paint</div><h1 id="head">Fresh paint.</h1><p id="sub">Factory clearcoat, straight off the line.</p></div>
+    <div class="ctrls">
+      <button id="withBtn" class="on" type="button">With Armure</button>
+      <button id="withoutBtn" type="button">Without film</button>
+      <button id="replay" type="button">Replay</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+const canvas=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,window.innerWidth<700?1.5:2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x070c1f);
+scene.fog=new THREE.Fog(0x070c1f,12,26);
+const camera=new THREE.PerspectiveCamera(36,1,0.1,100);
+camera.position.set(6.5,2.6,6.2);
+const controls=new THREE.OrbitControls(camera,canvas);
+controls.target.set(0,0.6,0);controls.enableDamping=true;controls.enablePan=false;
+controls.minDistance=5;controls.maxDistance=13;controls.maxPolarAngle=1.45;
+controls.autoRotate=true;controls.autoRotateSpeed=0.5;
+
+// studio environment for reflections
+const pmrem=new THREE.PMREMGenerator(renderer);
+const envScene=new THREE.Scene();
+envScene.add(new THREE.Mesh(new THREE.BoxGeometry(20,20,20),new THREE.MeshBasicMaterial({color:0x0b1330,side:THREE.BackSide})));
+[[0,8,0,12,3],[9,3,0,2,10],[-9,4,3,2,8],[0,3,-9,10,2]].forEach(([x,y,z,w,h])=>{
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  p.position.set(x,y,z);p.lookAt(0,0,0);envScene.add(p);});
+scene.environment=pmrem.fromScene(envScene,0.04).texture;
+
+scene.add(new THREE.HemisphereLight(0x8fa3d9,0x05070f,0.5));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(5,8,4);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5});scene.add(key);
+const rim=new THREE.DirectionalLight(0xf2c14e,1.2);rim.position.set(-6,3,-5);scene.add(rim);
+
+// floor
+const floor=new THREE.Mesh(new THREE.CircleGeometry(14,64),new THREE.MeshStandardMaterial({color:0x0c1430,roughness:0.35,metalness:0.2}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+// ---- car model + film ----
+const car=new THREE.Group();scene.add(car);
+const paint=new THREE.MeshPhysicalMaterial({color:0x1b3ccf,metalness:0.6,roughness:0.3,clearcoat:1,clearcoatRoughness:0.04});
+const MAXH=10;
+const hitArr=[];for(let i=0;i<MAXH;i++)hitArr.push(new THREE.Vector4(0,-99,0,-99));
+const filmMat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{uP:{value:0},uT:{value:0},uHits:{value:hitArr},uCam:{value:camera.position},uInf:{value:0.01},uFront:{value:2.5},uBack:{value:-2.5}},
+  vertexShader:`uniform float uInf;varying vec3 vW;varying vec3 vN;
+    void main(){vec4 w=modelMatrix*vec4(position+normal*uInf,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform float uP;uniform float uT;uniform vec4 uHits[${MAXH}];uniform vec3 uCam;uniform float uFront;uniform float uBack;varying vec3 vW;varying vec3 vN;
+    void main(){
+      float front=mix(uFront+.1,uBack-.1,uP);
+      float d=vW.x-front;
+      if(d<0.)discard;
+      vec3 V=normalize(uCam-vW);
+      float fr=pow(1.-abs(dot(V,normalize(vN))),3.);
+      float edge=exp(-d*14.)*step(uP,.999);
+      float sheen=.5+.5*sin(vW.x*3.-uT*1.5+vW.y*2.);
+      vec3 col=vec3(.75,.88,1.)*(.05+fr*.5+sheen*.05);
+      float a=.05+fr*.3;
+      col+=vec3(1.,.82,.35)*edge*1.4;a+=edge*.8;
+      for(int i=0;i<${MAXH};i++){
+        float t=uT-uHits[i].w;
+        if(t>0.&&t<1.4){
+          float r=distance(vW,uHits[i].xyz);
+          float ring=exp(-pow((r-t*1.3)*9.,2.))*exp(-t*2.6);
+          float core=exp(-r*12.)*exp(-t*6.);
+          col+=vec3(1.,.8,.3)*(ring*1.6+core*2.5);a+=ring*.7+core;
+        }
+      }
+      gl_FragColor=vec4(col,clamp(a,0.,1.));
+    }`
+});
+const films=[];const paintMeshes=[];const targets=[];let ready=false;
+
+function setupCar(root){
+  const pivot=new THREE.Group();pivot.add(root);car.add(pivot);
+  let box=new THREE.Box3().setFromObject(pivot),size=box.getSize(new THREE.Vector3());
+  if(size.z>size.x){pivot.rotation.y=Math.PI/2;pivot.updateMatrixWorld(true);}
+  // find the front: the roof's highest point sits behind the middle of the car
+  {const all=[];root.traverse(o=>{if(o.isMesh)all.push(o);});
+   const bb=new THREE.Box3().setFromObject(pivot),cz=(bb.min.z+bb.max.z)/2,rc=new THREE.Raycaster();
+   let best=-1e9,bx=0;
+   for(let i=1;i<40;i++){const x=bb.min.x+(bb.max.x-bb.min.x)*i/40;
+     rc.set(new THREE.Vector3(x,bb.max.y+5,cz),new THREE.Vector3(0,-1,0));
+     const h=rc.intersectObjects(all,false)[0];if(h&&h.point.y>best){best=h.point.y;bx=x;}}
+   if(bx>(bb.min.x+bb.max.x)/2){pivot.rotation.y+=Math.PI;pivot.updateMatrixWorld(true);}}
+  box=new THREE.Box3().setFromObject(pivot);size=box.getSize(new THREE.Vector3());
+  const s=4.6/size.x;pivot.scale.setScalar(s);pivot.updateMatrixWorld(true);
+  box=new THREE.Box3().setFromObject(pivot);const c=box.getCenter(new THREE.Vector3());
+  pivot.position.set(-c.x,-box.min.y,-c.z);pivot.updateMatrixWorld(true);
+  box=new THREE.Box3().setFromObject(pivot);
+  filmMat.uniforms.uFront.value=box.max.x;filmMat.uniforms.uBack.value=box.min.x;
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=true;o.receiveShadow=true;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    if(mats.some(m=>m&&/paint|main_color|carbody/i.test(m.name))){
+      o.material=paint;paintMeshes.push(o);
+    }
+  });
+  paintMeshes.forEach(o=>{
+    const f=new THREE.Mesh(o.geometry,filmMat);f.renderOrder=5;f.frustumCulled=false;o.add(f);films.push(f);
+  });
+  if(paintMeshes[0]){const ws=paintMeshes[0].matrixWorld.getMaxScaleOnAxis();filmMat.uniforms.uInf.value=0.008/ws;}
+  // impact targets: front-facing paint seen from ahead
+  const ray=new THREE.Raycaster();
+  for(let i=0;i<600&&targets.length<70;i++){
+    const x=THREE.MathUtils.randFloat(box.min.x+1.5,box.max.x),z=THREE.MathUtils.randFloat(box.min.z*0.85,box.max.z*0.85);
+    ray.set(new THREE.Vector3(x+3,4,z),new THREE.Vector3(-0.75,-1,0).normalize());
+    const h=ray.intersectObjects(paintMeshes,false)[0];
+    if(h&&h.face){const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.x>-0.1&&n.y>-0.2)targets.push({p:h.point.clone(),n});}
+  }
+  ready=true;
+}
+const loadEl=document.getElementById('loading');
+const failLoad=()=>{loadEl.textContent='The car model did not load. Reload the page to try again.';};
+fetch('car.txt').then(r=>{if(!r.ok)throw 0;return r.text();}).then(b64=>{
+  const bin=atob(b64.trim());const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  new THREE.GLTFLoader().parse(buf.buffer,'',g=>{setupCar(g.scene);loadEl.hidden=true;reset(clock.getElapsedTime());},failLoad);
+}).catch(failLoad);
+
+// ---- rocks and dust ----
+const rockMat=new THREE.MeshStandardMaterial({color:0x5b5650,roughness:0.95,flatShading:true});
+const rocks=[];
+function spawnRock(t){
+  if(!targets.length)return;
+  const tg=targets[(Math.random()*targets.length)|0];
+  const m=new THREE.Mesh(new THREE.IcosahedronGeometry(THREE.MathUtils.randFloat(0.04,0.09),0),rockMat);
+  m.castShadow=true;
+  const dir=new THREE.Vector3(1,THREE.MathUtils.randFloat(0.15,0.55),THREE.MathUtils.randFloat(-0.35,0.35)).normalize();
+  const start=tg.p.clone().addScaledVector(dir,9);
+  m.position.copy(start);scene.add(m);
+  rocks.push({m,start,tg,born:t,dur:THREE.MathUtils.randFloat(0.45,0.7),vel:null,spin:new THREE.Vector3(Math.random(),Math.random(),Math.random()).multiplyScalar(10)});
+}
+const DUST=1400;const dGeo=new THREE.BufferGeometry();const dPos=new Float32Array(DUST*3);const dSpd=new Float32Array(DUST);
+for(let i=0;i<DUST;i++){dPos[i*3]=THREE.MathUtils.randFloat(-4,14);dPos[i*3+1]=THREE.MathUtils.randFloat(0.05,2.2);dPos[i*3+2]=THREE.MathUtils.randFloat(-2.5,2.5);dSpd[i]=THREE.MathUtils.randFloat(5,11);}
+dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
+const dMat=new THREE.PointsMaterial({color:0xb9ab92,size:0.025,transparent:true,opacity:0,depthWrite:false});
+scene.add(new THREE.Points(dGeo,dMat));
+
+// chips (only without film)
+const chipMat=new THREE.MeshBasicMaterial({color:0xd9d6cf,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+const chips=[];
+function addChip(p,n){
+  const g=new THREE.CircleGeometry(THREE.MathUtils.randFloat(0.018,0.04),6);
+  const c=new THREE.Mesh(g,chipMat);c.position.copy(p).addScaledVector(n,0.004);c.lookAt(p.clone().add(n));c.rotation.z=Math.random()*6;
+  scene.add(c);chips.push(c);
+}
+
+// ---- timeline ----
+const ui={step:document.getElementById('step'),head:document.getElementById('head'),sub:document.getElementById('sub'),
+  hits:document.getElementById('hits'),chips:document.getElementById('chips'),meter:document.getElementById('meter')};
+let withFilm=true,t0=0,hitCount=0,lastSpawn=0,hitSlot=0,stage=-1;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce)controls.autoRotate=false;
+const STAGES=()=>withFilm?[
+  [0,'01 / Bare paint','Fresh paint.','Factory clearcoat, straight off the line.'],
+  [2.5,'02 / Install','Armure goes on.','Optically clear film, wrapped panel by panel.'],
+  [6.5,'03 / The road','Gravel. Grit. Dust.','Every motorway kilometre throws this at your car.'],
+  [16,'04 / Result','Not a mark.','The film took every hit. Your paint never knew.']
+]:[
+  [0,'01 / Bare paint','Fresh paint.','The same car, no film this time.'],
+  [2.5,'02 / No install','Left unprotected.','Just factory clearcoat between paint and road.'],
+  [6.5,'03 / The road','Gravel. Grit. Dust.','Same storm, same speed.'],
+  [16,'04 / Result','Chipped.','Each white fleck is bare primer showing through.']
+];
+function reset(now){
+  t0=now;hitCount=0;lastSpawn=0;stage=-1;
+  rocks.forEach(r=>scene.remove(r.m));rocks.length=0;
+  chips.forEach(c=>{scene.remove(c);c.geometry.dispose();});chips.length=0;
+  hitArr.forEach(h=>h.set(0,-99,0,-99));
+  ui.meter.classList.toggle('bad',!withFilm);
+}
+function setMode(v){withFilm=v;document.getElementById('withBtn').classList.toggle('on',v);document.getElementById('withoutBtn').classList.toggle('on',!v);reset(clock.getElapsedTime());}
+document.getElementById('withBtn').onclick=()=>setMode(true);
+document.getElementById('withoutBtn').onclick=()=>setMode(false);
+document.getElementById('replay').onclick=()=>reset(clock.getElapsedTime());
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  camera.fov=w<h?52:36;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+const clock=new THREE.Clock();let prev=0;
+function frame(){
+  const now=clock.getElapsedTime(),dt=Math.min(now-prev,0.05);prev=now;
+  if(!ready){controls.update();renderer.render(scene,camera);requestAnimationFrame(frame);return;}
+  const t=now-t0;
+  // stage captions
+  const S=STAGES();let s=0;S.forEach((x,i)=>{if(t>=x[0])s=i;});
+  if(s!==stage){stage=s;ui.step.textContent=S[s][1];ui.head.textContent=S[s][2];ui.sub.textContent=S[s][3];}
+  // film install
+  const p=withFilm?THREE.MathUtils.clamp((t-2.5)/3.6,0,1):0;
+  filmMat.uniforms.uP.value=p*p*(3-2*p);filmMat.uniforms.uT.value=now;films.forEach(m=>m.visible=withFilm&&p>0);
+  // storm
+  const storm=t>6.5&&t<15.5;
+  if(storm&&now-lastSpawn>0.16){lastSpawn=now;spawnRock(now);if(Math.random()<.5)spawnRock(now);}
+  dMat.opacity=THREE.MathUtils.lerp(dMat.opacity,storm?0.75:0,0.05);
+  if(dMat.opacity>0.01){for(let i=0;i<DUST;i++){dPos[i*3]-=dSpd[i]*dt;dPos[i*3+1]+=Math.sin(now*3+i)*0.002;
+    if(dPos[i*3]<-5)dPos[i*3]=14;}dGeo.attributes.position.needsUpdate=true;}
+  // rocks
+  for(let i=rocks.length-1;i>=0;i--){
+    const r=rocks[i];
+    r.m.rotation.x+=r.spin.x*dt;r.m.rotation.y+=r.spin.y*dt;
+    if(!r.vel){
+      const k=(now-r.born)/r.dur;
+      if(k<1){r.m.position.lerpVectors(r.start,r.tg.p,k);}
+      else{
+        r.m.position.copy(r.tg.p);
+        const inc=r.tg.p.clone().sub(r.start).normalize().multiplyScalar(14);
+        r.vel=inc.reflect(r.tg.n).multiplyScalar(0.35).add(new THREE.Vector3(0,2,0));
+        hitCount++;
+        if(withFilm){hitArr[hitSlot].set(r.tg.p.x,r.tg.p.y,r.tg.p.z,now);hitSlot=(hitSlot+1)%MAXH;}
+        else addChip(r.tg.p,r.tg.n);
+      }
+    }else{
+      r.vel.y-=9.8*dt;r.m.position.addScaledVector(r.vel,dt);
+      if(r.m.position.y<0.05){r.m.position.y=0.05;r.vel.y*=-0.3;r.vel.x*=0.6;r.vel.z*=0.6;}
+      if(now-r.born>4){scene.remove(r.m);r.m.geometry.dispose();rocks.splice(i,1);}
+    }
+  }
+  ui.hits.textContent=hitCount;ui.chips.textContent=chips.length;
+  if(t>21)reset(now);
+  controls.update();filmMat.uniforms.uCam.value.copy(camera.position);
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+let visible=true;document.addEventListener('visibilitychange',()=>{visible=!document.hidden;});
+requestAnimationFrame(frame);
+</script>
