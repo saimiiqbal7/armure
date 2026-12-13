@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { films, thicknessText, warrantyText, LAYER_NAMES, type Film, type PpfFilm, type PpfLayerKey, type WindowFilm } from '../data/films'
 import { ArrowIcon } from '../components/Icons'
 
@@ -79,6 +79,86 @@ function LayerDiagram({ film }: { film: PpfFilm }) {
   )
 }
 
+/**
+ * Window Film's four headline numbers. The final values are in the HTML; once the row scrolls into view they
+ * count up from zero (instantly with reduced motion).
+ */
+function StatChips({ film }: { film: WindowFilm }) {
+  const chips: [number, string][] = [
+    [film.irRejection, 'IR rejected'],
+    [film.uvBlock, 'UV blocked'],
+    [film.tser, 'Total solar energy rejected'],
+    [film.vlt, 'Visible light through'],
+  ]
+  const ref = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const list = ref.current
+    if (!list || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const nums = [...list.querySelectorAll<HTMLElement>('[data-to]')]
+    const show = (k: number) => nums.forEach((n) => (n.textContent = `${Math.round(Number(n.dataset.to) * k)}%`))
+    const r = list.getBoundingClientRect()
+    if (r.top > window.innerHeight || r.bottom < 0) show(0) // not on screen yet: count up when it arrives
+    else return
+    let raf = 0
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return
+        io.disconnect()
+        const t0 = performance.now()
+        const tick = () => {
+          const k = Math.min(1, (performance.now() - t0) / 1400)
+          show(1 - Math.pow(1 - k, 3))
+          if (k < 1) raf = requestAnimationFrame(tick)
+        }
+        tick()
+      },
+      { threshold: 0.6 },
+    )
+    io.observe(list)
+    return () => {
+      io.disconnect()
+      cancelAnimationFrame(raf)
+    }
+  }, [])
+  return (
+    <ul ref={ref} className="mt-6 grid grid-cols-2 gap-2" aria-label="Window Film performance">
+      {chips.map(([v, label]) => (
+        <li key={label} className="stat-chip">
+          <span className="stat-chip__value" data-to={v}>
+            {v}%
+          </span>
+          <span className="stat-chip__label">{label}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Static window film picture (fallback for the 3D rays): most rays bounce off the glass, one gets through. */
+function RayDiagram() {
+  const hits = [30, 54, 78, 102, 126]
+  return (
+    <figure className="layer-diagram mt-6">
+      <svg viewBox="0 0 340 160" width="100%" role="img" aria-label="Infrared rays striking tinted glass: almost all reflect away, a small fraction passes through">
+        <rect x="200" y="10" width="10" height="140" fill="rgb(20 28 50 / .9)" stroke="rgb(207 226 255 / .6)" />
+        {hits.map((y, i) => (
+          <g key={y} stroke="#ffb15c" strokeWidth="2" fill="none" opacity={0.85}>
+            <path d={`M ${80} ${y - 26} L 200 ${y}`} />
+            {i === 2 ? <path d={`M 210 ${y} L 300 ${y + 20}`} opacity={0.3} strokeDasharray="4 4" /> : <path d={`M 200 ${y} L 90 ${y + 26}`} opacity={0.55} />}
+          </g>
+        ))}
+        <text x="300" y="150" textAnchor="end" fontSize="11" fill="#9aa4bd">
+          inside
+        </text>
+        <text x="10" y="150" fontSize="11" fill="#9aa4bd">
+          sun
+        </text>
+      </svg>
+      <figcaption className="mt-2 text-xs text-steel">Ceramic layer reflects most infrared heat before it reaches the cabin.</figcaption>
+    </figure>
+  )
+}
+
 function ProductRow({ film }: { film: Film }) {
   // portrait screens collapse the spec list so the 3D stays visible above the card (desktop always shows it)
   const [specsOpen, setSpecsOpen] = useState(false)
@@ -106,7 +186,8 @@ function ProductRow({ film }: { film: Film }) {
               </li>
             ))}
           </ul>
-          {film.category === 'ppf' && <LayerDiagram film={film} />}
+          {film.category === 'window' && <StatChips film={film} />}
+          {film.category === 'ppf' ? <LayerDiagram film={film} /> : <RayDiagram />}
           <div className="product-specs" data-open={specsOpen}>
             <button
               type="button"

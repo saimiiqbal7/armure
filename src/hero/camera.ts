@@ -129,9 +129,10 @@ export function productView(kind: 'ppf' | 'window', anchor: THREE.Vector3, p: nu
     out.ly = anchor.y + 0.12
     out.lz = anchor.z
   } else {
-    out.az = Math.PI + 0.25 + (p - 0.5) * 0.15
-    out.pol = 1.36
-    out.dist = portrait ? 4.6 : 3.6
+    // front-left three-quarter, so rays bouncing off the side glass read as a V (head-on they would overlap)
+    out.az = 2.45 + (p - 0.5) * 0.12
+    out.pol = 1.28
+    out.dist = portrait ? 4.6 : 3.7
     out.lx = anchor.x
     out.ly = anchor.y
     out.lz = anchor.z
@@ -140,8 +141,12 @@ export function productView(kind: 'ppf' | 'window', anchor: THREE.Vector3, p: nu
 }
 
 /** Lens shift for the product rows: subject to the right of the text card (top half on portrait screens). */
-/** (portrait: also nudged left so the labels on the stack's right fit) */
-export const productShift = (aspect: number) => (aspect >= 1 ? { x: -0.17, y: 0 } : { x: 0.16, y: 0.06 })
+/**
+ * (portrait: the X-ray is nudged left so the labels on its right fit; the window film's card is taller,
+ * so its glass sits higher)
+ */
+export const productShift = (aspect: number, kind: 'ppf' | 'window') =>
+  aspect >= 1 ? { x: -0.17, y: 0 } : kind === 'ppf' ? { x: 0.16, y: 0.06 } : { x: 0, y: 0.2 }
 
 /** 1 while the pinned act 1 text is up (it fades at u 0.72..0.88, see ACT1_OUT), easing to 0 by u 0.92. */
 const act1Text = (u: number) => 1 - THREE.MathUtils.smoothstep(u, 0.7, 0.92)

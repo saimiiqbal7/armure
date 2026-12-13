@@ -11,6 +11,7 @@ import { FilmRoll } from './FilmRoll'
 import { applyView, heroView, introView, introWeight, lensShift, productShift, productView, sceneView, type View } from './camera'
 import { filmById } from '../data/films'
 import { LayerXRay } from './LayerXRay'
+import { WindowRays } from './WindowRays'
 import { PageFx, roadTravel, weights } from './PageFx'
 import { rollWheels, splitWheels } from './wheels'
 import { ambientFactor, frames } from './frames'
@@ -478,8 +479,8 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     const cam = state.camera as THREE.PerspectiveCamera
     applyView(V, cam)
     // lens shift so the subject clears the text: the hero's pinned text, then the product cards
-    const inProduct = !hero && page.scene === 'products' && page.product !== null
-    const shiftWant = hero || capture ? lensShift(u, aspect) : inProduct ? productShift(aspect) : { x: 0, y: 0 }
+    const prod = !hero && page.scene === 'products' && page.product ? filmById(page.product) : undefined
+    const shiftWant = hero || capture ? lensShift(u, aspect) : prod ? productShift(aspect, prod.category === 'window' ? 'window' : 'ppf') : { x: 0, y: 0 }
     const L = lens.current
     const kl = hero || capture ? 1 : 1 - Math.exp(-dt * 2.4)
     for (const a of ['x', 'y'] as const) {
@@ -538,6 +539,9 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
       )}
       {!capture && (
         <LayerXRay anchor={rig.bonnet} reduced={reduced} />
+      )}
+      {!capture && (
+        <WindowRays anchor={rig.sideGlass} reduced={reduced} />
       )}
     </>
   )
