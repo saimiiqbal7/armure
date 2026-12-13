@@ -85,14 +85,21 @@ src/hero/
 
 ### Model optimisation
 
-The source file is in `models-src/` (not deployed). Re-optimise with:
+Originals live in `models-src/` (not deployed: only `public/` is copied into `dist/`). Regenerate the deployed models with:
 
 ```bash
-npx @gltf-transform/cli optimize models-src/mercedes-300sl-source.glb public/car.glb \
-  --compress meshopt --texture-compress webp --texture-size 1024 --simplify false --palette false
+npm run optimize:models     # models-src/*.glb → public/*.glb (mercedes-300sl-source → car)
 ```
 
-The result is **3.49 MB → 526 KB**. Meshopt is decoded by drei's `useGLTF` with no external decoder download. Keep `--palette false`, because palette merging renames materials and breaks paint detection.
+`scripts/optimize-models.ts` runs the same steps as `gltf-transform optimize` (palette merging and simplification off: palette merging renames materials and breaks paint detection), then resizes textures to at most 2048 px, encodes them as **KTX2** (UASTC for normal/occlusion/metal-roughness maps, ETC1S for colour maps) and compresses geometry with **meshopt**. KTX2 is encoded with the Basis Universal WASM build (`ktx2-encoder`), so it needs no system install.
+
+| | Source | Before (meshopt + WebP) | Now (meshopt + KTX2) |
+|---|---|---|---|
+| `car.glb` on disk | 3,411 KB | 513 KB | 638 KB |
+| `car.glb` gzipped | | 344 KB | 471 KB |
+| Texture GPU memory | 1.92 MB | 1.92 MB | 0.41 MB |
+
+Decoders are self-hosted, so nothing loads from a CDN: `scripts/copy-decoders.mjs` (runs before `dev` and `build`) copies three.js's Basis transcoder into `public/decoders/basis/` (527 KB WASM + 58 KB JS, about 260 KB gzipped). It loads only with the 3D scene. The meshopt decoder is embedded in the JS. Draco is switched off in `useGLTF`, so drei never fetches its default decoder from gstatic.
 
 ### Poster and OG image
 
@@ -110,7 +117,7 @@ This writes `public/hero/poster.webp`, `poster-mobile.webp` and `public/og-image
 
 ## Performance
 
-- The 3D chunk (~270 KB gzipped) and the model (526 KB) load after first paint: on the first interaction, or 2.5 s after page load. Until then the poster shows.
+- The 3D chunk (~300 KB gzipped), the model (638 KB) and the KTX2 transcoder load after first paint: on the first interaction, or 2.5 s after page load. Until then the poster shows.
 - **Rendering on demand** (`src/hero/frames.ts`): the canvas uses `frameloop="demand"`. Scroll and resize request frames; the scene keeps requesting them only while something is still easing, plus 3 s of ambient motion (dust, film sheen, light sweep, road) after the last input, which then slows to rest over 0.8 s. A still page renders zero frames. A hidden tab renders nothing (`frameloop="never"` on `visibilitychange`).
 - **Pixel ratio:** capped at 1.5 on touch devices and 2 elsewhere, never above the screen's own. PerformanceMonitor steps it down (×0.75, floor 0.85) when the frame rate falls below 40 and back up above 58; it is remounted whenever the scene goes idle so idle gaps never read as low FPS. After 4 changes it stops adapting.
 - **Touch devices** (`(hover: none) and (pointer: coarse)`) skip the expensive extras: glass transmission (an extra full-scene render pass per frame), clearcoat on the paint and on the film roll and sheet, MSAA, and they get a 512 px shadow map (1024 elsewhere) and half the dust particles. There is no post-processing to disable.

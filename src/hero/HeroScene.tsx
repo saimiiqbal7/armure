@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+// three's own loader, so it matches the transcoder copied from the same three.js version
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { createFilmMaterial, MAXH } from './filmMaterial'
 import { INSTALL, SCREENS, STORM_HITS, STORM_SECONDS, clamp01, phase, smooth } from './stages'
 import { heroStore, page, scrollStory } from './store'
@@ -11,6 +13,19 @@ import { PageFx, weights } from './PageFx'
 import { ambientFactor, frames } from './frames'
 
 export const CAR_URL = '/car.glb'
+/** Self-hosted Basis transcoder for the model's KTX2 textures (scripts/copy-decoders.mjs). */
+const BASIS_PATH = '/decoders/basis/'
+
+let ktx2: KTX2Loader | null = null
+/**
+ * Loader setup for the model (scripts/optimize-models.ts): meshopt geometry (decoder embedded in the bundle),
+ * KTX2 textures (self-hosted transcoder). Draco is off, so drei never reaches for its default CDN decoder.
+ */
+const useCar = (gl: THREE.WebGLRenderer) =>
+  useGLTF(CAR_URL, false, true, (loader) => {
+    if (!ktx2) ktx2 = new KTX2Loader().setTranscoderPath(BASIS_PATH).detectSupport(gl)
+    ;(loader as unknown as { setKTX2Loader: (l: KTX2Loader) => void }).setKTX2Loader(ktx2)
+  })
 
 /** Paint meshes are detected by material name (prototype rule). */
 const PAINT_RE = /paint|main_color|carbody/i
@@ -70,7 +85,7 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
  */
 export function HeroScene({ reduced, capture, isTouch = false }: Props) {
   const { gl, scene, camera, size } = useThree()
-  const gltf = useGLTF(CAR_URL)
+  const gltf = useCar(gl)
 
   // ---- scene basics: background, fog, studio environment -------------------
   useLayoutEffect(() => {
