@@ -76,6 +76,22 @@ type Hit = {
   chip: THREE.Matrix4
 }
 
+/** One piece of gravel: flies from start to end, then bounces (lands) or carries on (misses). */
+type Grit = {
+  h: number
+  f: number
+  start: THREE.Vector3
+  end: THREE.Vector3
+  bounce: THREE.Vector3
+  lands: boolean
+  pit: THREE.Matrix4 | null
+  scale: number
+  spin: THREE.Vector3
+}
+/** Gravel per storm (half on touch devices). */
+const GRAVEL = 420
+const GRAVEL_TOUCH = 200
+
 const _m = new THREE.Matrix4()
 const _q = new THREE.Quaternion()
 const _e = new THREE.Euler()
@@ -298,6 +314,60 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     chips.count = 0
     chips.frustumCulled = false
 
+    // gravel: a spray of small, darker, sharper pieces mixed in with the stones (own seed, so the stones
+    // keep their schedule). About half hit the paint and leave a pinprick pit; the rest fly past the car.
+    const grng = mulberry32(23)
+    const gr = (a: number, b: number) => a + (b - a) * grng()
+    const NG = isTouch ? GRAVEL_TOUCH : GRAVEL
+    const gravel: Grit[] = []
+    for (let i = 0; i < NG && n; i++) {
+      const tg = rig.targets[Math.floor(grng() * n)]
+      const lands = grng() < 0.5
+      // gravel comes in clusters with the stones, so each impact reads as a stone plus a spray of grit
+      const h = Math.max(0.15, hits[Math.floor(grng() * hits.length)].h + gr(-0.3, 0.12))
+      const dir = new THREE.Vector3(1, gr(0.05, 0.35), gr(-0.5, 0.5)).normalize()
+      // misses aim beside or under the nose and keep going
+      const end = lands ? tg.p.clone() : tg.p.clone().add(new THREE.Vector3(gr(-0.3, 0.1), gr(-0.35, 0.05), gr(0.7, 1.3) * (grng() < 0.5 ? -1 : 1)))
+      const start = end.clone().addScaledVector(dir, 8)
+      const vel = end.clone().sub(start)
+      const f = gr(0.28, 0.42)
+      vel.divideScalar(f)
+      const bounce = lands ? vel.clone().normalize().multiplyScalar(9).reflect(tg.n).multiplyScalar(0.3).add(new THREE.Vector3(0, 1.4, 0)) : vel
+      let pit: THREE.Matrix4 | null = null
+      if (lands) {
+        const ps = gr(0.005, 0.009)
+        _q.setFromUnitVectors(_z, tg.n)
+        _q.multiply(new THREE.Quaternion().setFromAxisAngle(_z, gr(0, 6)))
+        pit = new THREE.Matrix4().compose(tg.p.clone().addScaledVector(tg.n, 0.004), _q.clone(), new THREE.Vector3(ps, ps, ps))
+      }
+      gravel.push({ h, f, start, end, bounce, lands, pit, scale: gr(0.016, 0.034), spin: new THREE.Vector3(gr(4, 16), gr(4, 16), gr(4, 16)) })
+    }
+    gravel.sort((a, b) => a.h - b.h)
+    const grit = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(1, 0),
+      new THREE.MeshStandardMaterial({ color: 0x57524b, roughness: 0.85, flatShading: true }),
+      gravel.length,
+    )
+    grit.frustumCulled = false
+    const landers = gravel.filter((g) => g.lands)
+    const pits = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 5), chipMat, landers.length)
+    landers.forEach((g, i) => pits.setMatrixAt(i, g.pit!))
+    pits.count = 0
+    pits.frustumCulled = false
+
+    // dust puffs: a small burst where each stone strikes (per-particle alpha via RGBA vertex colours)
+    const PUFF = isTouch ? 4 : 7
+    const NP = hits.length * PUFF
+    const pGeo = new THREE.BufferGeometry()
+    const pPos = new Float32Array(NP * 3)
+    const pCol = new Float32Array(NP * 4)
+    const pVel = Array.from({ length: NP }, (_, i) => {
+      const tn = hits[Math.floor(i / PUFF)].tg.n
+      return new THREE.Vector3(r(-0.6, 0.2), r(0, 0.5), r(-0.5, 0.5)).addScaledVector(tn, r(0.4, 0.9)).multiplyScalar(r(0.5, 1.1))
+    })
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3))
+    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 4))
+
     const DUST = isTouch ? 700 : 1400
     const dGeo = new THREE.BufferGeometry()
     const dPos = new Float32Array(DUST * 3)
@@ -322,13 +392,33 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     const dMat = new THREE.PointsMaterial({ color: 0xb9ab92, size: 0.025, map: new THREE.CanvasTexture(dot), transparent: true, opacity: 0, depthWrite: false })
     const dust = new THREE.Points(dGeo, dMat)
     dust.frustumCulled = false
+    const dotTex = dMat.map!
+    const puffMat = new THREE.PointsMaterial({ size: 0.2, map: dotTex, vertexColors: true, transparent: true, depthWrite: false })
+    const puffs = new THREE.Points(pGeo, puffMat)
+    puffs.frustumCulled = false
+
+    // road haze: larger, softer dust drifting past (the fine dust alone barely shows on the dark studio)
+    const HAZE = isTouch ? 70 : 140
+    const hGeo = new THREE.BufferGeometry()
+    const hPos = new Float32Array(HAZE * 3)
+    const hSpd = new Float32Array(HAZE)
+    for (let i = 0; i < HAZE; i++) {
+      hPos[i * 3] = rand(-4, 14)
+      hPos[i * 3 + 1] = rand(0.05, 1.4)
+      hPos[i * 3 + 2] = rand(-2.6, 2.6)
+      hSpd[i] = rand(3, 6)
+    }
+    hGeo.setAttribute('position', new THREE.BufferAttribute(hPos, 3))
+    const hMat = new THREE.PointsMaterial({ color: 0xc9bba0, size: 0.2, map: dotTex, transparent: true, opacity: 0, depthWrite: false })
+    const haze = new THREE.Points(hGeo, hMat)
+    haze.frustumCulled = false
 
     // rocks and chips travel with the car (screen 1 drive); the dust stays in the world
     const group = new THREE.Group()
-    group.add(rocks, chips)
+    group.add(rocks, chips, grit, pits, puffs)
     const world = new THREE.Group()
-    world.add(group, dust)
-    return { hits, rocks, chips, chipMat, DUST, dGeo, dPos, dSpd, dMat, group, world }
+    world.add(group, dust, haze)
+    return { hits, rocks, chips, chipMat, DUST, dGeo, dPos, dSpd, dMat, group, world, gravel, grit, landers, pits, PUFF, pGeo, pPos, pCol, pVel, HAZE, hGeo, hPos, hSpd, hMat }
   }, [rig, isTouch])
 
   useEffect(() => {
@@ -411,11 +501,61 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     })
     R.instanceMatrix.needsUpdate = true
 
-    // chips: one per landed stone in screen 1; the rewind takes them back off one by one
+    // gravel: same timing rules as the stones; landers bounce off, misses fly on past the car
+    const stormOn = hero && ((u > 0.008 && u < 1) || rewinding || (u > 2 && u < 2.995))
+    const Gm = storm.grit
+    storm.gravel.forEach((g, i) => {
+      const a = tau - (g.h - g.f)
+      const s = tau - g.h
+      if (!stormOn || a <= 0 || s > 0.7) return Gm.setMatrixAt(i, HIDDEN)
+      if (s < 0) _p.lerpVectors(g.start, g.end, a / g.f)
+      else {
+        _p.copy(g.end).addScaledVector(g.bounce, s)
+        _p.y -= 4.9 * s * s
+        if (_p.y < 0.03) return Gm.setMatrixAt(i, HIDDEN)
+      }
+      _e.set(g.spin.x * tau, g.spin.y * tau, g.spin.z * tau)
+      _q.setFromEuler(_e)
+      _s.setScalar(g.scale)
+      Gm.setMatrixAt(i, _m.compose(_p, _q, _s))
+    })
+    Gm.instanceMatrix.needsUpdate = true
+
+    // chips: one per landed stone in screen 1 (plus a pinprick per landed gravel); the rewind takes them back off
     let landed = 0
     while (landed < storm.hits.length && storm.hits[landed].h <= tau) landed++
     storm.chips.count = withFilm ? 0 : landed
     storm.chips.visible = storm.chips.count > 0
+    let pitted = 0
+    while (pitted < storm.landers.length && storm.landers[pitted].h <= tau) pitted++
+    storm.pits.count = withFilm ? 0 : pitted
+    storm.pits.visible = storm.pits.count > 0
+
+    // dust puffs where the stones strike (film or paint), fading over 0.8 s of storm time
+    const PP = storm.pPos
+    const PC = storm.pCol
+    storm.hits.forEach((hit, i) => {
+      const age = tau - hit.h
+      const on = stormOn && !reduced && age > 0 && age < 0.8
+      for (let k = 0; k < storm.PUFF; k++) {
+        const j = i * storm.PUFF + k
+        if (!on) {
+          PC[j * 4 + 3] = 0
+          continue
+        }
+        const v = storm.pVel[j]
+        PP[j * 3] = hit.tg.p.x + v.x * age
+        PP[j * 3 + 1] = hit.tg.p.y + v.y * age
+        PP[j * 3 + 2] = hit.tg.p.z + v.z * age
+        const fade = 1 - age / 0.8
+        PC[j * 4] = 0.82
+        PC[j * 4 + 1] = 0.76
+        PC[j * 4 + 2] = 0.66
+        PC[j * 4 + 3] = 0.7 * fade * fade
+      }
+    })
+    storm.pGeo.attributes.position.needsUpdate = true
+    storm.pGeo.attributes.color.needsUpdate = true
 
     // film: sealed on at the end of screen 2; gold ripples where stones hit it in screen 3
     const seal = phase(q2, INSTALL.seal)
@@ -435,6 +575,7 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     const drive = reduced ? 0 : weights.installers
     const dustTarget = Math.max(inStorm ? 0.75 : 0, drive * 0.6)
     storm.dMat.opacity = Math.abs(dustTarget - storm.dMat.opacity) < 0.003 ? dustTarget : THREE.MathUtils.lerp(storm.dMat.opacity, dustTarget, 1 - Math.exp(-dt * 3))
+    storm.hMat.opacity = storm.dMat.opacity * 0.22
     if (storm.dMat.opacity > 0.01 && adt > 0) {
       const dPos = storm.dPos
       for (let i = 0; i < storm.DUST; i++) {
@@ -445,6 +586,14 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
         else if (dPos[i * 3] > 14) dPos[i * 3] = -5
       }
       storm.dGeo.attributes.position.needsUpdate = true
+      const hPos = storm.hPos
+      for (let i = 0; i < storm.HAZE; i++) {
+        hPos[i * 3] -= storm.hSpd[i] * adt * (rewinding ? -1.6 : 1)
+        hPos[i * 3 + 1] += Math.sin(now * 1.5 + i) * 0.0015
+        if (hPos[i * 3] < -5) hPos[i * 3] = 14
+        else if (hPos[i * 3] > 14) hPos[i * 3] = -5
+      }
+      storm.hGeo.attributes.position.needsUpdate = true
     }
 
     // camera: hero keyframes by story position, then one view per page scene (camera.ts), eased between
