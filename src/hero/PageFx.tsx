@@ -23,7 +23,6 @@ export const roadTravel = { d: 0 }
 /** Paint/glass targets per product finish. */
 const FINISHES: Record<Finish, { color?: number; rough: number; metal: number; coat: number; coatRough: number; tint: number }> = {
   gloss: { rough: 0.3, metal: 0.6, coat: 1, coatRough: 0.04, tint: 0 },
-  'high-gloss': { rough: 0.14, metal: 0.65, coat: 1, coatRough: 0, tint: 0 },
   black: { color: 0x06070a, rough: 0.18, metal: 0.35, coat: 1, coatRough: 0.02, tint: 0 },
   // clearcoat never reaches 0: crossing zero would recompile the paint shader mid-scroll
   matte: { rough: 0.68, metal: 0.25, coat: 0.03, coatRough: 1, tint: 0 },
@@ -63,7 +62,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
  * What happens to the car after the hero. Sections not listed here (podcast, partners, warranty,
  * the car moment) have no effect: the car rests under the studio lights while the camera drifts.
  *   about       a showroom light sweeping along the bodywork
- *   products    the car's finish follows the product row in view (gloss, high gloss, black, matte, tinted glass)
+ *   products    the car's finish follows the product row in view (gloss, black, matte, tinted glass)
  *   installers  the car drives: road markings stream past (HeroScene adds the dust)
  *   contact     parked, headlights on
  * All lights exist from the start (intensity 0 when idle) so nothing recompiles mid-scroll.

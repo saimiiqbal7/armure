@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { Finish } from '../data/films'
 
 /** Shared state between the 3D scene (writes) and the DOM (reads). */
 export type HeroSnapshot = {
@@ -37,8 +38,8 @@ export const scrollStory = { target: 0, u: 0 }
 
 /** Page scenes after the hero (see Stage.tsx / director.ts). Each section sets one with data-scene. */
 export type SceneName = 'hero' | 'podcast' | 'about' | 'partners' | 'products' | 'warranty' | 'installers' | 'band' | 'contact'
-/** Car finish while a product row is centred (Products section). */
-export type Finish = 'gloss' | 'high-gloss' | 'black' | 'matte' | 'tint'
+/** Car finish while a product row is centred (Products section). Defined with the film data. */
+export type { Finish }
 
 /** Written by the DOM director on scroll, read by the 3D scene each frame. */
 export const page: { scene: SceneName; p: number; finish: Finish } = { scene: 'hero', p: 0, finish: 'gloss' }

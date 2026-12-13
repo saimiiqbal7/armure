@@ -197,6 +197,20 @@ main, footer { position: relative; z-index: 1; }
 .hero-head [data-accent='good'] { color: var(--color-mustard); }
 .hero-sub { color: var(--color-bone); opacity: .82; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; max-width: 42ch; text-align: center; text-shadow: 0 1px 12px rgb(7 12 31 / .8); }
 
+/* Product rows (sections/Products.tsx): the text card sits on the left (bottom on portrait screens);
+   the rest of the row stays clear so the 3D car (layer X-ray, finishes, window film) shows through. */
+.product-row { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding-block: 12vh; }
+.product-row > .container-x { width: 100%; }
+.product-card {
+  width: min(30rem, 42vw); padding: 28px; background: rgb(7 12 31 / .84); border: 1px solid rgb(236 231 220 / .08);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+@media (max-aspect-ratio: 1/1) {
+  /* top ~45% of the screen stays clear for the 3D */
+  .product-row { align-items: flex-end; padding-top: 46svh; padding-bottom: 6svh; }
+  .product-card { width: 100%; padding: 22px 20px; }
+}
+
 /* Podcast video (sections/Podcast.tsx): click-to-load facade */
 .podcast-frame {
   position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-navy);

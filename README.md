@@ -25,8 +25,8 @@ Node 20 or newer.
 | **Logo** | `public/ArmureLogo.webp` (master, transparent) | Already the real logo. If it changes, replace the file and run `npm run logo` (regenerates `public/brand/logo.webp`, favicon, apple-touch icon), then `npm run posters` for the OG image. |
 | **Partner logos** | `src/sections/Partners.tsx` | Drop monochrome SVGs in `public/partners/` and set `logo: '/partners/basf.svg'` per entry. Entries without a logo show the name as text. |
 | **TPU pellets image** | `src/sections/Partners.tsx` | Set `src` on the `ImageSlot` (e.g. `/partners/tpu-pellets.webp`). |
-| **Product images (×7)** | `src/data/films.ts` → `image` | Add photos to `public/products/` and set e.g. `image: '/products/ultra.webp'`. **Use real installs, not stock supercar photos.** |
-| **Spec values** | `src/data/films.ts` | Every unknown value is `null` with a `// TBC:` comment, and shows as "TBC". Search the file for `TBC`. Currently TBC: thickness for all films except Ultra Plus; warranty for Gloss Black, Matte and Window Film; finish for Platinum and Window Film. |
+| **Product images (optional)** | `src/data/films.ts` → `image` | Each product row's visual is the 3D car. To add an install photo to a row's text card, put it in `public/products/` and set e.g. `image: '/products/ultra.webp'`. **Use real installs, not stock supercar photos.** |
+| **Client confirmations** | `src/data/films.ts` → `confirm` | Listed below. All spec values are filled in from the spec sheets; nothing shows "TBC". |
 | **"View more" links** | `src/data/films.ts` → `moreHref` | Currently jump to the comparison table. Point them at product pages or PDFs when they exist. |
 | **Social links** | `src/config/site.ts` → `social` | Facebook and Instagram point at the generic home pages. WhatsApp uses `contact.whatsapp`. |
 | **Warranty terms link** | `src/config/site.ts` → `warrantyTermsUrl` | Currently `#`. |
@@ -35,6 +35,13 @@ Node 20 or newer.
 | **Contact details / tagline** | `src/config/site.ts` | Phone, email, address, WhatsApp number. |
 | **Podcast video** | `src/sections/Podcast.tsx` | PakWheels podcast (YouTube `6w13W0xGCoU`). Thumbnail is self-hosted at `public/podcast/thumbnail.webp`; the YouTube player (youtube-nocookie) only loads when the visitor presses play. To swap videos, change `VIDEO_ID`/`VIDEO_TITLE` and replace the thumbnail. |
 | **Domain** | `index.html`, `public/robots.txt`, `public/sitemap.xml` | Canonical/OG URLs assume `https://armureppf.com`. |
+
+### Client confirmations (`confirm` in `src/data/films.ts`)
+
+- **Ultimate:** what makes Ultimate a higher tier than Ultra Plus? Add one line to the tagline or points once the client explains.
+- **Platinum:** lifetime warranty terms and link.
+- **Gloss Black:** the warranty coverage list was cut off in the spec sheet; confirm it matches the other films (Yellowing, Staining, Cracking, Blistering, Delaminating).
+- **Window Film:** warranty term. The spec sheet only says it is guaranteed against fading or colour change, so the site shows "Fade and colour-change guarantee".
 
 ---
 
@@ -60,7 +67,7 @@ src/hero/
 
 - **The car stays behind the whole page.** The 3D stage is `position: fixed` behind everything (`Stage.tsx`); the sections scroll over it. A dark veil fades in behind text-heavy sections (each section sets `data-veil`, 0 to 1) and lifts for the car moments. After the hero, every section sets a camera view (`data-scene` on the section; views in `sceneView` in `camera.ts`), and some also do something to the car (effects in `PageFx.tsx`). Podcast, Partners and Warranty have no effect: the car rests under the studio lights while the camera drifts slowly. The camera keeps orbiting forwards down the page:
   - **About:** a showroom light sweeps along the bodywork.
-  - **Products:** the car's finish follows the product row in the middle of the screen (`data-finish` on each row, mapped in `Products.tsx`): gloss, high gloss (Ultra Plus), gloss black, matte, and tinted windows for Window Film. Platinum's finish is TBC, so it shows gloss.
+  - **Products:** the car's finish follows the product row in the middle of the screen (`data-finish` on each row, from `finish` in `data/films.ts`): clear gloss for Ultra, Ultra Plus, Ultimate and Platinum, piano black for Gloss Black, satin for Matte, and tinted windows for Window Film.
   - **Installers:** the car drives: road markings and dust stream past.
   - **Car moment** (`sections/CarMoment.tsx`, replaces the old full-width image band): no veil; the camera turns slowly around the car under the unchanged studio lights.
   - **Contact:** parked facing you, headlights on.
