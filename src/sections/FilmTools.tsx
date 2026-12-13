@@ -101,6 +101,16 @@ function Result({ film, onReset }: { film: Film; onReset: () => void }) {
         >
           See {film.name}
         </a>
+        <a
+          href="#installers"
+          className="btn btn-ghost"
+          onClick={(e) => {
+            e.preventDefault()
+            goTo('installers')
+          }}
+        >
+          Find an installer
+        </a>
         <button type="button" className="btn btn-ghost" onClick={onReset}>
           Start again
         </button>
