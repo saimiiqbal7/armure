@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { cities, installersIn, type CityId, type Installer } from '../data/installers'
+import { useRef, useState } from 'react'
+import { cities, installersIn, nearestCity, type CityId, type Installer } from '../data/installers'
 import { SectionHeading } from '../components/SectionHeading'
 import { PhoneIcon, PinIcon } from '../components/Icons'
 import { telHref } from '../lib/links'
@@ -36,6 +36,34 @@ function Card({ i }: { i: Installer }) {
 export function FindInstaller() {
   // every installer is in the HTML; the selection only hides other cities' groups
   const [sel, setSel] = useState<Selection>('all')
+  // "Near me": geolocation only on click, worked out on the device; a successful result is reused
+  const [near, setNear] = useState<{ status: 'idle' | 'asking' | 'ok' | 'error'; text?: string }>({ status: 'idle' })
+  const found = useRef<CityId | null>(null)
+  const findNearest = () => {
+    if (found.current) {
+      setSel(found.current)
+      return
+    }
+    if (!('geolocation' in navigator)) {
+      setNear({ status: 'error', text: 'Location is not available in this browser. Pick your city instead.' })
+      return
+    }
+    setNear({ status: 'asking', text: 'Finding your nearest city…' })
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const c = nearestCity(pos.coords.latitude, pos.coords.longitude)
+        found.current = c.id
+        setSel(c.id)
+        setNear({ status: 'ok', text: `Nearest to you: ${c.name}` })
+      },
+      (err) =>
+        setNear({
+          status: 'error',
+          text: err.code === err.PERMISSION_DENIED ? 'Location access was declined. Pick your city instead.' : "Couldn't get your location. Pick your city instead.",
+        }),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
+    )
+  }
   const total = GROUPS.reduce((n, c) => n + (shows(sel, c) ? installersIn(c).length : 0), 0)
 
   return (
@@ -50,6 +78,14 @@ export function FindInstaller() {
 
         <div className="installers-layout mt-10">
           <div className="installers-map">
+            <div className="near-me">
+              <button type="button" className="city-chip city-chip--near" onClick={findNearest} disabled={near.status === 'asking'}>
+                <PinIcon className="h-4 w-4" /> Near me
+              </button>
+              <p className="near-me__msg" role="status" data-status={near.status}>
+                {near.text}
+              </p>
+            </div>
             <div className="city-chips" role="group" aria-label="Choose a city">
               {CHIPS.map((c) => (
                 <button key={c} type="button" className="city-chip" data-desktop={c === 'all' ? 'show' : 'hide'} aria-pressed={sel === c} onClick={() => setSel(c)}>

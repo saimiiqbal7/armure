@@ -106,6 +106,18 @@ export const installers: Installer[] = [
 
 export const cityById = (id: CityId) => cities.find((c) => c.id === id)!
 
+/** Nearest city centre by straight-line (great-circle) distance. Runs on the device; nothing is sent anywhere. */
+export function nearestCity(lat: number, lng: number): City {
+  const rad = Math.PI / 180
+  const dist = (c: City) => {
+    const dLat = (c.lat - lat) * rad
+    const dLng = (c.lng - lng) * rad
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(c.lat * rad) * Math.sin(dLng / 2) ** 2
+    return 2 * Math.asin(Math.sqrt(a))
+  }
+  return cities.reduce((best, c) => (dist(c) < dist(best) ? c : best))
+}
+
 /** Installers in a city, studios and dealerships together, alphabetical. */
 export const installersIn = (city: CityId) =>
   installers.filter((i) => i.city === city).sort((a, b) => a.name.localeCompare(b.name))

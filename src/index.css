@@ -292,6 +292,11 @@ html[data-stage='live'] .layer-diagram { display: none; }
 .city-chip:hover { border-color: var(--color-mustard); }
 .city-chip[aria-pressed='true'] { border-color: var(--color-mustard); background: rgb(242 193 78 / .14); color: var(--color-mustard); }
 .city-chip__n { font-size: 11px; color: var(--color-steel); }
+.near-me { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; min-height: 38px; }
+.city-chip--near { border-color: rgb(242 193 78 / .5); color: var(--color-mustard); }
+.city-chip--near:disabled { opacity: .6; }
+.near-me__msg { font-size: 13px; color: var(--color-bone); }
+.near-me__msg[data-status='error'] { color: var(--color-steel); }
 /* desktop: the map carries the cities, so only "All cities" stays as a chip */
 @media (min-width: 1024px) { .city-chip[data-desktop='hide'] { display: none; } }
 
