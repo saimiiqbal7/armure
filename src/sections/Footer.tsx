@@ -22,12 +22,12 @@ export function Footer() {
               href="https://sketchfab.com/3d-models/mercedes-benz-300-sl-gullwing-505241c829c540a4921533000736904e"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-bone"
+              className="inline-block py-2 underline underline-offset-2 hover:text-bone"
             >
               "Mercedes-Benz 300 SL Gullwing"
             </a>{' '}
             by Lexyc16, licensed under{' '}
-            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-bone">
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="inline-block py-2 underline underline-offset-2 hover:text-bone">
               CC BY 4.0
             </a>
           </p>

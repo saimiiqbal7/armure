@@ -10,7 +10,7 @@ import { FindInstaller } from './sections/FindInstaller'
 import { CarMoment } from './sections/CarMoment'
 import { Contact } from './sections/Contact'
 import { Footer } from './sections/Footer'
-import { WhatsAppFab } from './components/WhatsAppFab'
+import { MobileBar } from './components/MobileBar'
 import { useReveal } from './lib/reveal'
 
 export default function App() {
@@ -34,7 +34,7 @@ export default function App() {
         <Contact />
       </main>
       <Footer />
-      <WhatsAppFab />
+      <MobileBar />
     </>
   )
 }

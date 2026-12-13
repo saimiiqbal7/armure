@@ -150,7 +150,7 @@ export function FindInstaller() {
         </div>
 
         <p className="mt-10 text-sm text-steel">
-          <a href="#contact" className="text-bone underline decoration-mustard underline-offset-4 hover:text-mustard">
+          <a href="#contact" className="inline-flex min-h-11 items-center text-bone underline decoration-mustard underline-offset-4 hover:text-mustard">
             Want to become an Armure installer?
           </a>
         </p>

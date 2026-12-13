@@ -17,7 +17,11 @@ export function startDirector(veil: HTMLElement | null) {
       if (r.top <= mid && r.bottom > mid) {
         page.scene = el.dataset.scene as SceneName
         page.p = Math.min(1, Math.max(0, (mid - r.top) / r.height))
-        if (veil) veil.style.opacity = el.dataset.veil ?? '0.6'
+        // portrait phones: text-heavy sections get a darker veil, so paragraphs don't run across the car
+        // (the 3D moments, with low veils, are left alone)
+        const v = Number(el.dataset.veil ?? '0.6')
+        const portrait = window.innerWidth < window.innerHeight
+        if (veil) veil.style.opacity = String(portrait && v >= 0.5 ? Math.min(0.9, v + 0.25) : v)
         break
       }
     }

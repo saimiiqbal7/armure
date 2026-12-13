@@ -22,6 +22,24 @@ export function Header() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // Mobile menu: covers the screen, locks the page behind it, closes on Escape or when the screen gets wide.
+  useEffect(() => {
+    if (!open) return
+    const root = document.documentElement
+    const prev = root.style.overflow
+    root.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const onWide = () => wide.matches && setOpen(false)
+    document.addEventListener('keydown', onKey)
+    wide.addEventListener('change', onWide)
+    return () => {
+      root.style.overflow = prev
+      document.removeEventListener('keydown', onKey)
+      wide.removeEventListener('change', onWide)
+    }
+  }, [open])
+
   // Close the dropdown on outside click / Escape.
   useEffect(() => {
     if (!products) return
@@ -119,7 +137,7 @@ export function Header() {
         </button>
       </div>
 
-      <nav id="mobile-nav" aria-label="Mobile" className={`max-h-[calc(100svh-4.5rem)] overflow-y-auto lg:hidden ${open ? 'block' : 'hidden'}`}>
+      <nav id="mobile-nav" aria-label="Mobile" className={`h-[calc(100svh-4.5rem)] overflow-y-auto overscroll-contain bg-navy lg:hidden ${open ? 'block' : 'hidden'}`}>
         <ul className="container-x flex flex-col pb-6 text-lg font-semibold">
           {nav.map((n) => (
             <li key={n.href} className="border-b border-bone/8">
@@ -130,7 +148,7 @@ export function Header() {
                 <ul className="grid grid-cols-2 gap-x-4 pb-3 text-[0.9375rem] font-normal text-bone/80">
                   {films.map((f) => (
                     <li key={f.id}>
-                      <a href={`#product-${f.id}`} className="block py-1.5" onClick={() => setOpen(false)}>
+                      <a href={`#product-${f.id}`} className="block py-2.5" onClick={() => setOpen(false)}>
                         {f.name}
                       </a>
                     </li>

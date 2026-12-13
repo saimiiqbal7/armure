@@ -29,7 +29,7 @@ export function Partners() {
           <p className="lead mt-5 !text-bone/80">Our films are made with raw materials from leading chemical manufacturers.</p>
           <ul className="mt-10 grid grid-cols-2 gap-px overflow-hidden border border-bone/8 bg-bone/8 sm:grid-cols-3">
             {partners.map((p) => (
-              <li key={p.name} className="flex h-24 items-center justify-center bg-night/95 px-3 text-center">
+              <li key={p.name} className="flex h-20 items-center justify-center bg-night/95 px-3 text-center md:h-24">
                 {p.logo ? (
                   <img src={p.logo} alt={p.name} className="h-8 w-auto opacity-75 grayscale" loading="lazy" />
                 ) : (

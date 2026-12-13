@@ -136,6 +136,13 @@ This writes `public/hero/poster.webp`, `poster-mobile.webp` and `public/og-image
 
 ---
 
+## Mobile
+
+- **Bottom action bar** (`components/MobileBar.tsx`, phones only): Find an installer and WhatsApp. It appears once the hero is over, slides away while the Installers section fills the screen, and the footer leaves room for it. It replaces the old floating WhatsApp bubble.
+- **Veils:** on portrait screens, sections with a veil of 0.5 or more get it raised by 0.25 (max 0.9) so text doesn't run across the car (`director.ts`). The 3D moments (hero, products, car moment) keep theirs.
+- **Menu:** full-screen on phones, locks the page behind it, closes on Escape or when the screen gets wide.
+- **Touch:** interactive elements are at least 44 px tall (finder tabs, city chips, installer buttons, menu links, View more); no text below 12 px. Finder tabs stay on one line; the route map is smaller so the installer list comes sooner; section spacing is tighter.
+
 ## Performance
 
 - The 3D chunk (~300 KB gzipped), the model (638 KB) and the KTX2 transcoder load after first paint: on the first interaction, or 2.5 s after page load. Until then the poster shows.
