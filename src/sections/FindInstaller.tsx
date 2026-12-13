@@ -1,79 +1,44 @@
-import { useMemo, useState } from 'react'
 import { installers, cityById } from '../data/installers'
 import { SectionHeading } from '../components/SectionHeading'
-import { PhoneIcon, PinIcon, SearchIcon } from '../components/Icons'
+import { PhoneIcon, PinIcon } from '../components/Icons'
+import { telHref } from '../lib/links'
 
 export function FindInstaller() {
-  const [query, setQuery] = useState('')
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return installers
-    return installers.filter((i) =>
-      [i.name, cityById(i.city).name, i.address].some((v) => v.toLowerCase().includes(q)),
-    )
-  }, [query])
-
   return (
     <section id="installers" aria-labelledby="installers-heading" className="section" data-scene="installers" data-veil="0.6">
       <div className="container-x">
         <SectionHeading
           id="installers-heading"
-          eyebrow="Find an installer"
-          title="Fitted by people who know the film"
-          lead="Search by city, state or film. Certified installers are trained on Armure film and can register your warranty."
+          eyebrow="Installers"
+          title="Find a certified installer"
+          lead="Armure is installed only by trained partners. Pick your city to find your nearest one."
         />
 
-        <form role="search" className="mt-10 max-w-xl" onSubmit={(e) => e.preventDefault()}>
-          <label htmlFor="installer-search" className="sr-only">
-            Search installers by city, state or film
-          </label>
-          <div className="relative">
-            <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-steel" />
-            <input
-              id="installer-search"
-              type="search"
-              className="input !pl-12"
-              placeholder="City, state or film"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoComplete="address-level2"
-            />
-          </div>
-        </form>
-
-        <p className="mt-6 text-sm text-steel" aria-live="polite">
-          {results.length} installer{results.length === 1 ? '' : 's'} found
-        </p>
-
-        <ul className="mt-4 grid gap-4 lg:grid-cols-3">
-          {results.map((i) => (
-            <li key={i.id} className="card flex flex-col p-6" data-reveal>
+        <ul className="mt-10 grid gap-4 lg:grid-cols-3">
+          {installers.map((i) => (
+            <li key={i.id} className="card flex flex-col p-6">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="font-display text-lg uppercase">{i.name}</h3>
-                {i.type === 'dealership' && (
-                  <span className="shrink-0 bg-mustard/15 px-2.5 py-0.5 text-xs font-semibold text-mustard">
-                    Dealership
-                  </span>
-                )}
+                {i.type === 'dealership' && <span className="shrink-0 bg-mustard/15 px-2.5 py-0.5 text-xs font-semibold text-mustard">Dealership</span>}
               </div>
               <p className="mt-3 flex items-start gap-2 text-sm text-steel">
                 <PinIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                {i.address}
+                {i.address} ({cityById(i.city).name})
               </p>
               <div className="mt-auto flex flex-wrap gap-2 pt-5">
-                <a href={`tel:${i.phones[0].replace(/-/g, '')}`} className="btn btn-ghost !min-h-10 !px-4 text-sm">
+                <a href={telHref(i.phones[0])} className="btn btn-ghost !min-h-10 !px-4 text-sm">
                   <PhoneIcon className="h-4 w-4" /> Call {i.phones[0]}
                 </a>
               </div>
             </li>
           ))}
         </ul>
-        {results.length === 0 && (
-          <p className="mt-4 text-steel">
-            No installer listed there yet. <a href="#quote" className="text-mustard underline">Ask us</a> and we will point you to the nearest one.
-          </p>
-        )}
+
+        <p className="mt-10 text-sm text-steel">
+          <a href="#contact" className="text-bone underline decoration-mustard underline-offset-4 hover:text-mustard">
+            Want to become an Armure installer?
+          </a>
+        </p>
       </div>
     </section>
   )
