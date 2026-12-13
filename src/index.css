@@ -300,6 +300,18 @@ html[data-stage='live'] .layer-diagram { display: none; }
 /* desktop: the map carries the cities, so only "All cities" stays as a chip */
 @media (min-width: 1024px) { .city-chip[data-desktop='hide'] { display: none; } }
 
+.installer-grid { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.installer-card { display: flex; flex-direction: column; padding: 20px; background: rgb(11 19 48 / .92); border: 1px solid rgb(236 231 220 / .08); }
+.installer-card__tag { flex-shrink: 0; padding: 2px 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--color-mustard); background: rgb(242 193 78 / .14); }
+.installer-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
+.installer-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; font-size: 13px; font-weight: 600;
+  color: var(--color-bone); border: 1px solid rgb(236 231 220 / .22); transition: border-color .2s, color .2s;
+}
+.installer-btn:hover { border-color: var(--color-mustard); color: var(--color-mustard); }
+.installer-btn--wa { border-color: rgb(37 211 102 / .5); }
+.installer-btn--wa:hover { border-color: #25d366; color: #25d366; }
+
 .route-map { position: relative; container-type: inline-size; max-width: 26rem; margin-inline: auto; }
 @media (max-width: 1023px) { .route-map { max-width: 19rem; } }
 .route-map__svg { display: block; width: 100%; height: auto; overflow: visible; }

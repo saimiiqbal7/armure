@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { cities, installersIn, nearestCity, type CityId, type Installer } from '../data/installers'
 import { SectionHeading } from '../components/SectionHeading'
-import { PhoneIcon, PinIcon } from '../components/Icons'
-import { telHref } from '../lib/links'
+import { ArrowIcon, FacebookIcon, InstagramIcon, PhoneIcon, PinIcon, WhatsAppIcon } from '../components/Icons'
+import { directionsHref, telHref, whatsappHref } from '../lib/links'
 import { RouteMap, PLACE_NAME, placeCount, type Selection } from './RouteMap'
 
 /** City groups in the list, alphabetical. */
@@ -13,20 +13,49 @@ const CHIPS: Selection[] = ['all', 'twin', 'islamabad', 'rawalpindi', 'lahore', 
 const shows = (sel: Selection, city: CityId) =>
   sel === 'all' || sel === city || (sel === 'twin' && (city === 'islamabad' || city === 'rawalpindi'))
 
+/** Installer card: name, Dealership tag, full address and phone, then Call / WhatsApp (mobiles only) / Directions. */
 function Card({ i }: { i: Installer }) {
+  const phone = i.phones[0]
+  const wa = whatsappHref(phone)
   return (
-    <li className="card flex flex-col p-6">
+    <li className="installer-card">
       <div className="flex items-start justify-between gap-3">
-        <h4 className="font-display text-lg uppercase">{i.name}</h4>
-        {i.type === 'dealership' && <span className="shrink-0 bg-mustard/15 px-2.5 py-0.5 text-xs font-semibold text-mustard">Dealership</span>}
+        <h4 className="font-display text-lg uppercase leading-tight">{i.name}</h4>
+        {i.type === 'dealership' && <span className="installer-card__tag">Dealership</span>}
       </div>
-      <p className="mt-3 flex items-start gap-2 text-sm text-steel">
-        <PinIcon className="mt-0.5 h-4 w-4 shrink-0" />
+      <p className="mt-3 flex items-start gap-2 text-sm text-bone/80">
+        <PinIcon className="mt-0.5 h-4 w-4 shrink-0 text-steel" />
         {i.address}
       </p>
-      <div className="mt-auto flex flex-wrap gap-2 pt-5">
-        <a href={telHref(i.phones[0])} className="btn btn-ghost !min-h-10 !px-4 text-sm">
-          <PhoneIcon className="h-4 w-4" /> Call {i.phones[0]}
+      <p className="mt-2 flex items-center gap-2 text-sm text-bone/80">
+        <PhoneIcon className="h-4 w-4 shrink-0 text-steel" />
+        {i.phones.join(', ')}
+      </p>
+      {(i.facebook || i.instagram) && (
+        <p className="mt-3 flex gap-3">
+          {i.facebook && (
+            <a href={i.facebook} target="_blank" rel="noopener noreferrer" aria-label={`${i.name} on Facebook`} className="text-steel hover:text-mustard">
+              <FacebookIcon className="h-5 w-5" />
+            </a>
+          )}
+          {i.instagram && (
+            <a href={i.instagram} target="_blank" rel="noopener noreferrer" aria-label={`${i.name} on Instagram`} className="text-steel hover:text-mustard">
+              <InstagramIcon className="h-5 w-5" />
+            </a>
+          )}
+        </p>
+      )}
+      <div className="installer-card__actions">
+        <a href={telHref(phone)} className="installer-btn" aria-label={`Call ${i.name} on ${phone}`}>
+          <PhoneIcon className="h-4 w-4" /> Call
+        </a>
+        {wa && (
+          <a href={wa} target="_blank" rel="noopener noreferrer" className="installer-btn installer-btn--wa" aria-label={`WhatsApp ${i.name}`}>
+            <WhatsAppIcon className="h-4 w-4" /> WhatsApp
+          </a>
+        )}
+        <a href={directionsHref(i.name, i.address)} target="_blank" rel="noopener noreferrer" className="installer-btn" aria-label={`Directions to ${i.name}`}>
+          <ArrowIcon className="h-4 w-4 -rotate-45" /> Directions
         </a>
       </div>
     </li>
@@ -109,7 +138,7 @@ export function FindInstaller() {
                   <h3 id={`city-${c}`} className="eyebrow !text-bone">
                     {name} <span className="text-steel">· {list.length}</span>
                   </h3>
-                  <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <ul className="installer-grid">
                     {list.map((i) => (
                       <Card key={i.id} i={i} />
                     ))}
