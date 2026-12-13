@@ -12,6 +12,8 @@ npm run dev        # http://localhost:5173
 npm run build      # production build + static pre-render → dist/
 npm run preview    # serve dist/ at http://localhost:4173
 npm run typecheck
+npm run test:links   # every installer's tel:, WhatsApp (mobiles only) and Maps link is well formed
+npm run test:seo     # after a build: every product and installer string is in dist/index.html
 ```
 
 Node 20 or newer.
