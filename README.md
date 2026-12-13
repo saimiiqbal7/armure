@@ -79,8 +79,8 @@ src/hero/
 - **Car:** `public/car.glb`, the Mercedes-Benz 300 SL Gullwing by Lexyc16 (CC BY 4.0). The licence requires attribution: the credit line is in the footer (`src/sections/Footer.tsx`). Keep it while this model is used. Paint meshes are found by material name (`/paint|main_color|carbody/i`), and the prototype's orientation logic is kept. The car faces +x, and stones come from ahead of it.
 - **Faithful colours:** `<Canvas legacy>` turns off three.js colour management, and light intensities are ×π, matching the prototype's three r128 rendering.
 - **Scrolling is never trapped:** the canvas takes no pointer input; the page scrolls normally. Section backgrounds are transparent or translucent so the car shows through; cards, tables and form fields keep solid backgrounds.
-- **Reduced motion:** the story still follows the scrollbar (the visitor drives it) but without easing, dust, parallax drift, light-sweep motion or driving.
-- **No WebGL, or before the 3D loads:** the poster image stays fixed behind the page while the content scrolls over it.
+- **Static posters instead of 3D** (`liteReason()` in `src/lib/device.ts`, checked in `Stage.tsx` before the 3D chunk is requested, so these visitors never download three.js, the model or the transcoder): prefers-reduced-motion, Save-Data, `navigator.deviceMemory` ≤ 4 (Chromium only), `navigator.hardwareConcurrency` ≤ 4, or no WebGL2. The poster (rendered from the hero's opening frame, so it lines up with the 3D framing) stays fixed behind the page, the veil still follows the sections, and the hero text panels scroll over it as usual. Add `?3d=on` or `?3d=off` to the URL to override the check when testing.
+- **Before the 3D loads:** the same poster shows until the scene is ready, then cross-fades to the canvas.
 - **Removed in this version:** the play button and slideshow captions, and the "Engineered in layers" chapter. The layers could return as a fourth screen.
 
 ### Model optimisation

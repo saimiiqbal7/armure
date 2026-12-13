@@ -6,13 +6,39 @@ export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-mo
 export const isTouchDevice = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches ||
   (navigator.maxTouchPoints > 0 && !window.matchMedia('(hover: hover)').matches)
 
-export function hasWebGL() {
+export function hasWebGL2() {
   try {
-    const c = document.createElement('canvas')
-    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+    const gl = document.createElement('canvas').getContext('webgl2')
+    // free the test context straight away (browsers cap live contexts)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl
   } catch {
     return false
   }
+}
+
+/** Why a visitor gets the static posters instead of the 3D scene (null: show the 3D scene). */
+export type LiteReason = 'reduced-motion' | 'save-data' | 'low-memory' | 'few-cores' | 'no-webgl2' | 'forced'
+
+type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
+
+/**
+ * Decides, before any three.js code is requested, whether this device gets the 3D scene.
+ * Posters instead when: prefers-reduced-motion, Save-Data, deviceMemory <= 4 GB, hardwareConcurrency <= 4,
+ * or no WebGL2. `?3d=on` / `?3d=off` override the check (for testing on any machine).
+ */
+export function liteReason(): LiteReason | null {
+  const force = new URLSearchParams(location.search).get('3d')
+  if (force === 'off') return 'forced'
+  if (force === 'on') return hasWebGL2() ? null : 'no-webgl2'
+  const nav = navigator as Nav
+  if (prefersReducedMotion()) return 'reduced-motion'
+  if (nav.connection?.saveData) return 'save-data'
+  // deviceMemory is Chromium-only; elsewhere it is undefined and this check is skipped
+  if (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) return 'low-memory'
+  if (nav.hardwareConcurrency !== undefined && nav.hardwareConcurrency <= 4) return 'few-cores'
+  if (!hasWebGL2()) return 'no-webgl2'
+  return null
 }
 
 const onIdleAfterLoad = (cb: () => void) => {

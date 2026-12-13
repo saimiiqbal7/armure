@@ -1,8 +1,9 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
-import { hasWebGL, isTouchDevice, onFirstInteraction, prefersReducedMotion } from '../lib/device'
+import { isTouchDevice, liteReason, onFirstInteraction, type LiteReason } from '../lib/device'
 import { heroStore, useHero } from './store'
 import { startDirector } from './director'
 
+/** The 3D chunk (three.js, r3f, drei, the scene). Requested only once the device passes liteReason(). */
 const HeroCanvas = lazy(() => import('./HeroCanvas'))
 
 type Mode = 'pending' | 'live' | 'static'
@@ -29,17 +30,19 @@ export function Stage() {
   const veil = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<Mode>('pending')
   const [mount, setMount] = useState(false)
-  const [reduced, setReduced] = useState(false)
   const [touch, setTouch] = useState(false)
+  const [lite, setLite] = useState<LiteReason | null>(null)
   const { ready, failed } = useHero()
 
   useEffect(() => {
-    setTouch(isTouchDevice())
-    setReduced(prefersReducedMotion())
-    if (!hasWebGL()) {
+    // Low-end, reduced-motion, Save-Data or no WebGL2: keep the poster, never download three.js.
+    const why = liteReason()
+    if (why) {
+      setLite(why)
       setMode('static')
       return
     }
+    setTouch(isTouchDevice())
     setMode('live')
     // Load the 3D chunk + model after first paint: on first interaction (scrolling counts), or shortly after load.
     onFirstInteraction(() => setMount(true), 2500)
@@ -50,7 +53,7 @@ export function Stage() {
   const live = mode === 'live'
 
   return (
-    <div className="stage" aria-hidden="true">
+    <div className="stage" aria-hidden="true" data-mode={mode} data-lite={lite ?? undefined}>
       <picture>
         <source media="(max-aspect-ratio: 4/5)" srcSet="/hero/poster-mobile.webp" />
         <img
@@ -68,7 +71,7 @@ export function Stage() {
         <div className="hero-canvas" data-ready={ready}>
           <LoadBoundary>
             <Suspense fallback={null}>
-              <HeroCanvas isTouch={touch} reduced={reduced} />
+              <HeroCanvas isTouch={touch} reduced={false} />
             </Suspense>
           </LoadBoundary>
         </div>
