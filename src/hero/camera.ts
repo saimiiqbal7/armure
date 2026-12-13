@@ -48,7 +48,9 @@ export function heroView(u: number, aspect: number, out: View) {
   const install = THREE.MathUtils.smoothstep(u, 1.14, 1.3) * (1 - THREE.MathUtils.smoothstep(u, 1.62, 1.86))
   out.az = v(1) + (aspect < 1 ? install * 0.75 : 0)
   out.pol = v(2)
-  out.dist = aspect < 1 ? v(4) : v(3)
+  // landscape: while act 1's text is pinned on the left, pull back so the car fits in the right two thirds
+  const room = aspect < 1 ? 1 : 1 + 0.15 * act1Text(u)
+  out.dist = (aspect < 1 ? v(4) : v(3)) * room
   out.lx = v(6) + install * (aspect < 1 ? 1.1 : 0.7)
   out.ly = v(5)
   return out
@@ -95,6 +97,36 @@ export function sceneView(scene: SceneName, p: number, aspect: number, out: View
 /** Resting view (sections without a car effect). */
 const REST_POL = 1.3
 const REST_DIST = 8.4
+
+/**
+ * The intro (before any scroll): the car parked at the start of its drive, three-quarter front.
+ * HeroScene blends from this into the act 1 keyframes over the first bit of scroll (`introWeight`).
+ */
+export function introView(carX: number, aspect: number, out: View) {
+  out.az = 1.0
+  out.pol = 1.33
+  out.dist = aspect < 1 ? 10.5 : 8.6
+  out.lx = carX
+  out.ly = 0.62
+  return out
+}
+
+/** 1 while the pinned act 1 text is up (it fades at u 0.72..0.88, see ACT1_OUT), easing to 0 by u 0.92. */
+const act1Text = (u: number) => 1 - THREE.MathUtils.smoothstep(u, 0.7, 0.92)
+
+/** 1 before any scroll, 0 once act 1 is under way. */
+export const introWeight = (u: number) => 1 - THREE.MathUtils.smoothstep(u, 0, 0.22)
+
+/**
+ * Lens shift (fraction of the frame) so the car clears the pinned intro/act 1 text: to the right on landscape
+ * screens (text on the left), into the top half on portrait screens (text at the bottom). Eases out as act 1 ends.
+ */
+export function lensShift(u: number, aspect: number) {
+  const k = introWeight(u)
+  const act1 = act1Text(u)
+  if (aspect >= 1) return { x: -(0.13 * k + 0.16 * (1 - k)) * act1, y: 0 }
+  return { x: 0, y: (0.17 * k + 0.1 * (1 - k)) * act1 }
+}
 
 const _t = new THREE.Vector3()
 

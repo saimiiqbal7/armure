@@ -8,7 +8,7 @@ import { createFilmMaterial, MAXH } from './filmMaterial'
 import { DRIVE, INSTALL, SCREENS, STORM_HITS, STORM_SECONDS, clamp01, driveX, easeInOut, phase, smooth } from './stages'
 import { heroStore, page, scrollStory } from './store'
 import { FilmRoll } from './FilmRoll'
-import { applyView, heroView, sceneView, type View } from './camera'
+import { applyView, heroView, introView, introWeight, lensShift, sceneView, type View } from './camera'
 import { PageFx, roadTravel, weights } from './PageFx'
 import { rollWheels, splitWheels } from './wheels'
 import { ambientFactor, frames } from './frames'
@@ -80,6 +80,7 @@ const _p = new THREE.Vector3()
 const _s = new THREE.Vector3()
 const _z = new THREE.Vector3(0, 0, 1)
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
+const _intro: View = { az: 0, pol: 0, dist: 0, lx: 0, ly: 0 }
 
 /**
  * Scroll-driven port of reference/index.html: studio, car + film, rocks, dust and chips.
@@ -366,7 +367,8 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     const R = storm.rocks
     storm.hits.forEach((hit, i) => {
       const a = tau - (hit.h - hit.f)
-      const live = hero && (u < 1 || rewinding || (u > 2 && u < 2.995)) && a > 0 && tau - hit.h < 1.2
+      // (none before the first scroll: the intro shows the car calm and clean)
+      const live = hero && ((u > 0.008 && u < 1) || rewinding || (u > 2 && u < 2.995)) && a > 0 && tau - hit.h < 1.2
       if (!live) return R.setMatrixAt(i, HIDDEN)
       if (tau < hit.h) _p.lerpVectors(hit.start, hit.tg.p, a / hit.f)
       else {
@@ -402,7 +404,7 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     for (; slot < MAXH; slot++) rig.hitArr[slot].set(0, -99, 0, -99)
 
     // dust: drifts in real time during both storms
-    const inStorm = !reduced && !capture && hero && (u < 0.97 || rewinding || u > 2.03)
+    const inStorm = !reduced && !capture && hero && ((u > 0.02 && u < 0.97) || rewinding || u > 2.03)
     const drive = reduced ? 0 : weights.installers
     const dustTarget = Math.max(inStorm ? 0.75 : 0, drive * 0.6)
     storm.dMat.opacity = Math.abs(dustTarget - storm.dMat.opacity) < 0.003 ? dustTarget : THREE.MathUtils.lerp(storm.dMat.opacity, dustTarget, 1 - Math.exp(-dt * 3))
@@ -423,6 +425,12 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     if (hero || capture) {
       heroView(u, aspect, want.current)
       want.current.lx += carX * (aspect < 1 ? DRIVE.followPortrait : DRIVE.follow)
+      // the intro view, blended out over the first bit of scroll
+      const k = introWeight(u)
+      if (k > 0) {
+        introView(carX, aspect, _intro)
+        for (const key of ['az', 'pol', 'dist', 'lx', 'ly'] as const) want.current[key] += (_intro[key] - want.current[key]) * k
+      }
     }
     else sceneView(page.scene, page.p, aspect, want.current)
     if (!view.current) view.current = { ...want.current }
@@ -435,7 +443,17 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
       if (Math.abs(d) > 5e-4) camMoving = true
       V[key] = Math.abs(d) > 5e-4 ? V[key] + d * kc : want.current[key]
     }
-    applyView(V, state.camera as THREE.PerspectiveCamera)
+    const cam = state.camera as THREE.PerspectiveCamera
+    applyView(V, cam)
+    // lens shift so the car clears the hero text (none after the hero)
+    const shift = hero || capture ? lensShift(u, aspect) : { x: 0, y: 0 }
+    // (setViewOffset also sets the camera's aspect from fullWidth/fullHeight, so pass the real canvas size)
+    if (shift.x || shift.y) cam.setViewOffset(size.width, size.height, shift.x * size.width, shift.y * size.height, size.width, size.height)
+    else if (cam.view?.enabled) {
+      cam.clearViewOffset()
+      cam.aspect = size.width / size.height
+      cam.updateProjectionMatrix()
+    }
     rig.filmMat.uniforms.uCam.value.copy(state.camera.position)
 
     // demand rendering: ask for another frame only while something is still moving
@@ -467,7 +485,9 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
       <directionalLight position={[-6, 3, -5]} intensity={1.2 * Math.PI} color={0xf2c14e} />
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <circleGeometry args={[14, 64]} />
-        <meshStandardMaterial color={0x0c1430} roughness={0.35} metalness={0.2} />
+        {/* rougher, with weaker reflections than the prototype (0.35 rough): the studio's light panels
+            mirrored in the floor clipped to pure white; the car's paint should be the brightest thing */}
+        <meshStandardMaterial color={0x0c1430} roughness={0.62} metalness={0.2} envMapIntensity={0.45} />
       </mesh>
       <primitive object={rig.car} />
       <FilmRoll car={rig.car} carTop={rig.box.max.y} isTouch={isTouch} />

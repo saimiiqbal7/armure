@@ -111,12 +111,59 @@ main, footer { position: relative; z-index: 1; }
   background: linear-gradient(to top, rgb(7 12 31 / .8), rgb(7 12 31 / .35) 55%, rgb(7 12 31 / 0));
 }
 .hero-cue {
-  position: fixed; z-index: 1; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); translate: -50% 0;
+  /* above the hero text layer's scrim (.hero-fixed, z 2); the text keeps clear of it */
+  position: fixed; z-index: 3; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); translate: -50% 0;
   display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
   font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--color-steel); transition: opacity .3s;
 }
 .hero-cue::after { content: ''; width: 1px; height: 34px; background: linear-gradient(var(--color-mustard), transparent); transform-origin: top; animation: cue 1.8s cubic-bezier(.65,0,.35,1) infinite; }
 @keyframes cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+
+.hero-cue[data-gone='true'] { opacity: 0; }
+
+/* Pinned text layer (Hero.tsx): the intro, then act 1's text in the same place.
+   Landscape: left third, vertically centred, with a soft scrim from the left.
+   Portrait: bottom third over a dark gradient, leaving room for the "Scroll" cue below. */
+.hero-fixed { position: sticky; top: 0; height: 100vh; height: 100svh; z-index: 2; pointer-events: none; --scrim: 1; }
+.hero-fixed::before {
+  content: ''; position: absolute; inset: 0; opacity: var(--scrim);
+  background: linear-gradient(90deg, rgb(7 12 31 / .72) 0%, rgb(7 12 31 / .45) 28%, rgb(7 12 31 / 0) 52%);
+}
+.hero-copy {
+  position: absolute; top: 50%; translate: 0 -50%;
+  left: max(1.25rem, env(safe-area-inset-left, 0px)); width: min(34rem, 36vw);
+  display: flex; flex-direction: column; align-items: flex-start; text-align: left; will-change: opacity, transform;
+}
+@media (min-width: 768px) { .hero-copy { left: max(2rem, calc(50% - 38rem + 2rem)); } }
+
+.hero-intro__title { display: flex; flex-direction: column; gap: 14px; margin: 0; font-weight: 400; }
+.hero-intro__eyebrow { font: 600 12px/1.2 var(--font-sans); letter-spacing: .18em; text-transform: uppercase; color: var(--color-mustard); }
+/* about two thirds of the act headline (.hero-head: clamp(34px, 5.2vw, 72px)) */
+.hero-intro__head {
+  font-family: var(--font-display); font-size: clamp(26px, 3.47vw, 48px); line-height: 1.02; text-wrap: balance;
+  color: var(--color-bone); text-shadow: 0 2px 24px rgb(7 12 31 / .55);
+}
+.hero-intro__sub { margin: 16px 0 0; max-width: 40ch; color: var(--color-bone); opacity: .82; font-size: clamp(15px, 1.2vw, 17px); line-height: 1.5; text-shadow: 0 1px 12px rgb(7 12 31 / .8); }
+.hero-intro__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.hero-intro__cta .btn-ghost { background-color: rgb(7 12 31 / .55); }
+
+/* act 1, left-aligned like the intro (no ghost numeral; the "01 / Without film" label stays) */
+.hero-act1 .hero-step { justify-content: flex-start; }
+.hero-act1 .hero-step::before { display: none; }
+.hero-act1 .hero-head { text-align: left; margin: 12px 0 14px; }
+.hero-act1 .hero-sub { text-align: left; }
+
+@media (max-aspect-ratio: 1/1) {
+  .hero-fixed::before { background: linear-gradient(to top, rgb(7 12 31 / .94) 0%, rgb(7 12 31 / .78) 30%, rgb(7 12 31 / 0) 56%); }
+  .hero-copy {
+    top: auto; translate: none; right: max(1.25rem, env(safe-area-inset-right, 0px)); width: auto;
+    /* clear of the "Scroll" cue (label + line, ~70px from the bottom) */
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
+  }
+  .hero-act1 { bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); }
+  .hero-intro__cta { margin-top: 20px; }
+  .hero-intro__cta .btn { flex: 1 1 auto; }
+}
 
 .hero-panels { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 /* "Skip to products": pinned under the header while the hero scrolls (Hero.tsx). */

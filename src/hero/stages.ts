@@ -8,6 +8,29 @@
  * Story position `u` runs from 0 to SCREENS.length: screen k covers u in [k, k + 1].
  */
 
+/**
+ * The intro: what the visitor sees before scrolling (car parked, no stones).
+ * Swap the headline here. Alternatives:
+ *   'Your paint, untouched.'
+ *   'Built to take the hit.'
+ */
+export const INTRO_HEADLINE = 'Invisible armour for your paint.'
+
+export const INTRO = {
+  eyebrow: 'Armure Paint Protection Film',
+  headline: INTRO_HEADLINE,
+  sub: 'Self-healing paint protection film, installed by certified Armure partners across Pakistan.',
+}
+
+/**
+ * Text timing at the top of the hero, in story position u (screen 1 is u 0..1).
+ * The intro fades out as soon as scrolling starts; act 1's text fades in as the first stones hit
+ * (the first impact is at u ~0.05) and out before act 2's panel arrives.
+ */
+export const INTRO_OUT = [0.004, 0.04] as const
+export const ACT1_IN = [0.045, 0.1] as const
+export const ACT1_OUT = [0.72, 0.88] as const
+
 export type Screen = {
   step: string
   head: string
@@ -47,7 +70,7 @@ export const SCREEN_VH = 100
  * It starts `from` metres behind its resting spot (along its own axis, +x is forwards) and stops at
  * story position `stopAt`, slowing as it arrives. The camera follows part of the way (`follow`).
  */
-export const DRIVE = { from: -5.5, stopAt: 0.8, follow: 0.45, followPortrait: 0.8 }
+export const DRIVE = { from: -5.5, stopAt: 0.8, follow: 0.7, followPortrait: 0.8 }
 
 /** Car position along x for story position u (0 from screen 2 on). */
 export const driveX = (u: number) => {
