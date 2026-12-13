@@ -40,6 +40,8 @@
   }
   p { text-align: left; }
   :focus-visible { outline: 2px solid var(--color-mustard); outline-offset: 3px; }
+  /* programmatic focus targets (e.g. #products after "Skip to products") get no ring around the whole section */
+  [tabindex='-1']:focus { outline: none; }
   ::selection { background: var(--color-mustard); color: var(--color-night); }
 }
 
@@ -117,6 +119,22 @@ main, footer { position: relative; z-index: 1; }
 @keyframes cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
 
 .hero-panels { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+/* "Skip to products": pinned under the header while the hero scrolls (Hero.tsx). */
+.hero-skip-pin { position: sticky; top: 0; height: 0; z-index: 30; }
+.hero-skip {
+  position: absolute; top: calc(4.5rem + 12px); left: max(1.25rem, env(safe-area-inset-left, 0px)); /* lines up with .container-x */
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px;
+  background: rgb(7 12 31 / .72); border: 1px solid rgb(236 231 220 / .28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: var(--color-bone); font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  transition: opacity .3s ease, visibility .3s, color .2s, border-color .2s;
+}
+.hero-skip:hover { color: var(--color-mustard); border-color: var(--color-mustard); }
+@media (min-width: 768px) { .hero-skip { left: max(2rem, calc(50% - 38rem + 2rem)); } }
+/* desktop with a mouse: out of sight until it gets keyboard focus */
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .hero-skip:not(:focus) { opacity: 0; pointer-events: none; }
+}
+.hero-skip[data-gone='true'] { opacity: 0; visibility: hidden; pointer-events: none; }
 .hero-panel {
   position: absolute; left: 0; right: 0; top: calc(var(--top) * 1vh); top: calc(var(--top) * 1svh);
   display: flex; justify-content: center; padding-inline: max(16px, env(safe-area-inset-left, 0px)); will-change: transform, opacity;

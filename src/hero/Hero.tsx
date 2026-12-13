@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MouseEvent } from 'react'
 import { site } from '../config/site'
 import { prefersReducedMotion } from '../lib/device'
 import { SCREENS, SCREEN_VH } from './stages'
@@ -16,11 +16,24 @@ const REST = 0.68
 const PANEL_SPEED = 0.75
 const NUM_EXTRA = 0.55
 
+/** Smooth-scroll past the hero to Products and move focus there (instant with reduced motion). */
+function skipToProducts(e: MouseEvent<HTMLAnchorElement>) {
+  const target = document.getElementById('products')
+  if (!target) return // no JS target: the plain #products link still works
+  e.preventDefault()
+  target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+  history.replaceState(null, '', '#products')
+  // focus the section (labelled by its heading); the heading itself may still be hidden by the reveal animation
+  target.setAttribute('tabindex', '-1')
+  target.focus({ preventScroll: true })
+}
+
 export function Hero() {
   const ref = useRef<HTMLElement>(null)
   const panels = useRef<(HTMLDivElement | null)[]>([])
   const nums = useRef<(HTMLSpanElement | null)[]>([])
   const cue = useRef<HTMLDivElement>(null)
+  const skipRef = useRef<HTMLAnchorElement>(null)
   // Scroll → story position (read by the 3D scene) and the panels' parallax.
   useEffect(() => {
     const still = prefersReducedMotion()
@@ -36,6 +49,8 @@ export function Hero() {
       scrollStory.target = u
       frames.kick()
       if (cue.current) cue.current.style.opacity = String(Math.max(0, 1 - u * 6))
+      // the skip control leaves once the story is over (the page below has its own navigation)
+      if (skipRef.current) skipRef.current.dataset.gone = String(u >= SCREENS.length - 0.05)
       panels.current.forEach((p, k) => {
         if (!p) return
         // natural position of the panel's top edge (fraction of the viewport), then slowed around REST
@@ -69,6 +84,17 @@ export function Hero() {
       <h1 id="hero-title" className="sr-only">
         {`${site.name}: ${site.tagline}`}
       </h1>
+
+      {/* Skip the scroll story. Pinned under the header for the length of the hero; always visible on
+          touch/narrow screens, and on desktop it appears when it receives keyboard focus. */}
+      <div className="hero-skip-pin">
+        <a href="#products" className="hero-skip" ref={skipRef} onClick={skipToProducts}>
+          Skip to products
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M6 1.5v8M2.5 6 6 9.5 9.5 6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+        </a>
+      </div>
 
       <div className="hero-cue" ref={cue} aria-hidden="true">
         Scroll
