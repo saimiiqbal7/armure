@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { films, thicknessText, warrantyText, LAYER_NAMES, type Film, type PpfFilm, type PpfLayerKey, type WindowFilm } from '../data/films'
 import { ArrowIcon } from '../components/Icons'
+import { FilmTools } from './FilmTools'
 
 const FINISH_LABEL: Record<PpfFilm['finish'], string> = { gloss: 'Gloss', black: 'Gloss black', matte: 'Satin matte', tint: 'Tint' }
 
@@ -227,50 +228,10 @@ export function Products() {
           </h2>
         </div>
       </div>
+      <FilmTools />
       {films.map((f) => (
         <ProductRow key={f.id} film={f} />
       ))}
-      <Compare />
     </section>
   )
 }
-
-/** Plain comparison table (replaced by the compare view in a later step). */
-function Compare() {
-  return (
-    <div id="compare" className="section bg-night/80">
-      <div className="container-x">
-        <h3 className="font-display text-2xl uppercase md:text-3xl">Compare films</h3>
-        <div className="mt-8 overflow-x-auto border border-bone/10">
-          <table className="w-full min-w-[36rem] text-left text-[0.9375rem]">
-            <caption className="sr-only">Armure film comparison: finish, thickness and warranty</caption>
-            <thead className="bg-navy text-xs uppercase tracking-[0.12em] text-steel">
-              <tr>
-                {['Film', 'Finish', 'Thickness', 'Warranty'].map((h) => (
-                  <th key={h} scope="col" className="px-6 py-4 font-semibold">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-bone/8">
-              {films.map((f) => (
-                <tr key={f.id}>
-                  <th scope="row" className="px-6 py-4 font-display font-normal uppercase text-mustard">
-                    <a href={`#product-${f.id}`} className="hover:underline">
-                      {f.name}
-                    </a>
-                  </th>
-                  <td className="px-6 py-4">{f.category === 'window' ? 'Window tint' : FINISH_LABEL[f.finish]}</td>
-                  <td className="px-6 py-4">{f.category === 'window' ? f.structure : thicknessText(f)}</td>
-                  <td className="px-6 py-4">{warrantyText(f)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  )
-}
-
