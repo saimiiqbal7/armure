@@ -6,23 +6,24 @@ import { scrollStory } from './store'
 import { frames } from './frames'
 
 /**
- * Where each text panel sits in the scroll (story position u at which it rests at REST).
+ * Where each text panel sits (the last one is the closing call to action, after the three screens). in the scroll (story position u at which it rests at REST).
  * Panel 1 is on screen from the first paint; the others arrive as their effect starts.
  */
-const PANEL_AT = [0, 1.2, 2.55]
+const PANEL_AT = [0, 1.2, 2.55, 3]
 /** Resting height of a panel's top edge (fraction of the viewport): below the car. */
 const REST = 0.68
 /** Panels drift at 0.75x the page; the outlined numerals behind them move faster. */
 const PANEL_SPEED = 0.75
 const NUM_EXTRA = 0.55
 
-/** Smooth-scroll past the hero to Products and move focus there (instant with reduced motion). */
-function skipToProducts(e: MouseEvent<HTMLAnchorElement>) {
-  const target = document.getElementById('products')
-  if (!target) return // no JS target: the plain #products link still works
+/** Smooth-scroll to the section a hero link points at and move focus there (instant with reduced motion). */
+function jumpTo(e: MouseEvent<HTMLAnchorElement>) {
+  const id = e.currentTarget.hash.slice(1)
+  const target = document.getElementById(id)
+  if (!target) return // no JS target: the plain #id link still works
   e.preventDefault()
   target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
-  history.replaceState(null, '', '#products')
+  history.replaceState(null, '', `#${id}`)
   // focus the section (labelled by its heading); the heading itself may still be hidden by the reveal animation
   target.setAttribute('tabindex', '-1')
   target.focus({ preventScroll: true })
@@ -61,6 +62,8 @@ export function Hero() {
         // fade in from the bottom edge; fade out before the text climbs over the car
         const o = Math.min(1, Math.max(0, (1.02 - shown) / 0.14)) * Math.min(1, Math.max(0, (shown - 0.53) / 0.12))
         p.style.opacity = o.toFixed(3)
+        // only the closing panel has links: clickable only while it is clearly visible
+        if (k === SCREENS.length) p.style.pointerEvents = o > 0.5 ? 'auto' : 'none'
         const n = nums.current[k]
         if (n && !still) n.style.transform = `translate3d(0, ${((y - REST) * NUM_EXTRA * vh).toFixed(1)}px, 0)`
       })
@@ -88,7 +91,7 @@ export function Hero() {
       {/* Skip the scroll story. Pinned under the header for the length of the hero; always visible on
           touch/narrow screens, and on desktop it appears when it receives keyboard focus. */}
       <div className="hero-skip-pin">
-        <a href="#products" className="hero-skip" ref={skipRef} onClick={skipToProducts}>
+        <a href="#products" className="hero-skip" ref={skipRef} onClick={jumpTo}>
           Skip to products
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M6 1.5v8M2.5 6 6 9.5 9.5 6" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -134,6 +137,27 @@ export function Hero() {
             </div>
           </div>
         ))}
+
+        {/* Closing call to action: arrives as the story ends, then scrolls away with the hero. */}
+        <div
+          className="hero-panel"
+          style={{ ['--top' as string]: PANEL_AT[SCREENS.length] * SCREEN_VH + REST * 100 }}
+          ref={(el) => {
+            panels.current[SCREENS.length] = el
+          }}
+        >
+          <div className="hero-panel__inner">
+            <p className="hero-head hero-head--cta">Protect yours.</p>
+            <div className="hero-cta">
+              <a href="#products" className="btn btn-primary" onClick={jumpTo}>
+                See the films
+              </a>
+              <a href="#installers" className="btn btn-ghost" onClick={jumpTo}>
+                Find an installer
+              </a>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   )

@@ -20,27 +20,40 @@ export type Screen = {
 export const SCREENS: Screen[] = [
   {
     step: '01 / Without film',
-    head: 'Your car without Armure PPF',
+    head: 'Every drive chips your paint.',
     accent: 2,
     tone: 'bad',
-    sub: 'Dust, tiny stones, gravel. Every drive throws them at your paint, and every hit leaves a chip.',
+    sub: 'Dust, grit and gravel hit the front of your car at road speed. Each one leaves its mark.',
   },
   {
     step: '02 / The install',
-    head: 'Cut from the roll.',
-    sub: 'Fresh paint, then a sheet of optically clear Armure film, cut to size and laid over every panel.',
+    head: 'Cut from the roll. Sealed to the car.',
+    sub: 'Rewind to fresh paint. Then a sheet of optically clear Armure film, cut to size and laid over every panel.',
   },
   {
     step: '03 / With Armure PPF',
-    head: 'Your car with Armure PPF',
+    head: 'Same stones. Zero chips.',
     accent: 2,
     tone: 'good',
-    sub: 'Same dust, same stones, same gravel. The film takes every hit. Not a mark on the paint.',
+    sub: 'Same dust, same stones, same gravel. The film takes every hit, and the paint underneath stays clean.',
   },
 ]
 
 /** Scroll length of one screen, in viewport heights. */
 export const SCREEN_VH = 100
+
+/**
+ * Screen 1: the car drives in from the left and pulls up in the middle while the stones hit it.
+ * It starts `from` metres behind its resting spot (along its own axis, +x is forwards) and stops at
+ * story position `stopAt`, slowing as it arrives. The camera follows part of the way (`follow`).
+ */
+export const DRIVE = { from: -5.5, stopAt: 0.8, follow: 0.45, followPortrait: 0.8 }
+
+/** Car position along x for story position u (0 from screen 2 on). */
+export const driveX = (u: number) => {
+  const q = clamp01(u / DRIVE.stopAt)
+  return DRIVE.from * (1 - q) * (1 - q)
+}
 
 /** Virtual length of each storm (seconds of rock flight time spread across one screen of scrolling). */
 export const STORM_SECONDS = 7
@@ -49,18 +62,19 @@ export const STORM_HITS = 60
 
 /**
  * Screen 2 phases, as fractions of that screen's scroll.
- * The roll drops in and unrolls a sheet over the car, a blade cuts it, the roll leaves,
- * the piece slides over the car and drapes onto it, then the film shader's gold sweep seals it on.
+ * First a rewind: screen 1's storm plays backwards (stones lift off the paint, chips vanish), back to fresh paint.
+ * Then the roll drops in and unrolls a sheet over the car, a blade cuts it, the roll leaves,
+ * the piece slides over the car and drapes onto it, and the film shader's gold sweep seals it on.
  */
 export const INSTALL = {
-  clearChips: [0, 0.12],
-  rollIn: [0.04, 0.2],
-  unroll: [0.18, 0.46],
-  cut: [0.46, 0.57],
-  rollOut: [0.57, 0.68],
-  slide: [0.58, 0.7],
-  drape: [0.66, 0.82],
-  seal: [0.8, 0.97],
+  rewind: [0, 0.16],
+  rollIn: [0.17, 0.29],
+  unroll: [0.27, 0.5],
+  cut: [0.5, 0.6],
+  rollOut: [0.6, 0.7],
+  slide: [0.61, 0.72],
+  drape: [0.68, 0.84],
+  seal: [0.83, 0.97],
 } as const
 
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))

@@ -66,11 +66,12 @@ src/hero/
   - **Contact:** parked facing you, headlights on.
   - All effect lights exist from the first frame (at zero intensity), and the instanced effects are always drawn (at zero scale), so nothing compiles mid-scroll.
 - **Hero: scroll, not playback.** The hero section is four viewports tall. The fixed 3D stage stays put while you scroll through three screens, and each screen's text panel scrolls past over it (parallax: panels drift at 0.75× the page; the big outlined numbers move faster). Every 3D effect is a pure function of the scroll position, so scrolling back up rewinds it (chips un-chip, the film peels back).
-  1. **"Your car without Armure PPF"**: dust, tiny stones and gravel fly at the car; each stone that lands leaves a chip.
-  2. **"Cut from the roll."**: the chips clear (fresh paint). A giant roll of film drops in ahead of the car and unrolls a sheet over it, a glowing blade cuts the sheet free, the roll leaves, and the cut piece slides over the car and settles onto the body from the middle out. The prototype's gold sweep then seals the film on.
-  3. **"Your car with Armure PPF"**: the same storm (same stones, same targets, from a seeded schedule). The film shows gold ripples and the paint stays clean.
+  1. **"Every drive chips your paint."**: the car drives in from the left, wheels rolling, and pulls up in the middle while dust, tiny stones and gravel fly at it; each stone that lands leaves a chip. The drive (start distance, where it stops, how much the camera follows) is `DRIVE` in `stages.ts`. The model has no separate wheels, so `wheels.ts` splits the tyre and hubcap meshes into four rolling wheels at load; they also roll in the Installers section.
+  2. **"Cut from the roll. Sealed to the car."**: first a rewind: screen 1's storm plays backwards (stones lift off the paint, the chips vanish one by one, the dust streams the other way), back to fresh paint. Then a giant roll of film drops in ahead of the car and unrolls a sheet over it, a glowing blade cuts the sheet free, the roll leaves, and the cut piece slides over the car and settles onto the body from the middle out. The prototype's gold sweep then seals the film on.
+  3. **"Same stones. Zero chips."**: the same storm (same stones, same targets, from a seeded schedule), seen from a new angle: the camera swoops down to a low shot tracking along the nose. The film shows gold ripples and the paint stays clean.
+  4. **Closing panel** ("Protect yours.", with **See the films** and **Find an installer**) arrives as the story ends and scrolls away with the hero. Its links smooth-scroll like the skip control and only take clicks while the panel is visible.
 - **Where to tune:**
-  - Copy is in `SCREENS` in `stages.ts`. The install phases (roll in, unroll, cut, slide, drape, seal) are in `INSTALL`, as fractions of screen 2.
+  - Copy is in `SCREENS` in `stages.ts`. The screen 2 phases (rewind, roll in, unroll, cut, slide, drape, seal) are in `INSTALL`, as fractions of screen 2.
   - Camera framing per scroll position is `KEYS` in `camera.ts`.
   - Panel resting positions and parallax speeds are constants at the top of `Hero.tsx`.
   - Roll and sheet sizes are at the top of `FilmRoll.tsx`.
@@ -112,7 +113,7 @@ npm run posters                    # terminal 2
 npm run build                      # copy the new images into dist/
 ```
 
-This writes `public/hero/poster.webp`, `poster-mobile.webp` and `public/og-image.jpg`. Re-run it after changing the scene or the logo.
+This writes `public/hero/poster.webp`, `poster-mobile.webp` and `public/og-image.jpg`. The posters are the opening frame (car at the start of its drive, so the cross-fade to 3D lines up); the OG image shows the car parked in the middle. Re-run it after changing the scene or the logo.
 
 ---
 

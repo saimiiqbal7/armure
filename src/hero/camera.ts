@@ -8,22 +8,24 @@ import type { SceneName } from './store'
  */
 export type View = { az: number; pol: number; dist: number; lx: number; ly: number }
 
-type Key = [u: number, az: number, pol: number, dist: number, distPortrait: number, lookY: number]
+type Key = [u: number, az: number, pol: number, dist: number, distPortrait: number, lookY: number, lookX: number]
 
 const KEYS: Key[] = [
-  // 1. without film: opening three-quarter view, closing in on the chipped nose
-  [0.0, 1.05, 1.36, 9.4, 9.6, 0.6],
-  [0.85, 0.72, 1.3, 7.2, 8.6, 0.6],
-  // 2. the install: pull back and up so the roll, the sheet and the car all fit
-  [1.1, 0.42, 1.12, 11.5, 15.5, 1.2],
-  [1.45, 0.3, 1.04, 12, 16.5, 1.45],
-  [1.62, 0.3, 1.06, 11.5, 16, 1.3],
-  [1.8, 0.52, 1.2, 9.6, 12.5, 0.85],
-  [1.97, 0.74, 1.3, 9.2, 10.5, 0.6],
-  // 3. with film: the same storm, the same close front view
-  [2.15, 0.86, 1.34, 9.0, 9.6, 0.6],
-  [2.9, 0.72, 1.3, 7.2, 8.6, 0.6],
-  [3.0, 0.72, 1.3, 7.2, 8.6, 0.6],
+  // 1. without film: side-on as the car drives in from the left, swinging round to the chipped nose
+  [0.0, 0.5, 1.36, 9.4, 12.5, 0.6, 0],
+  [0.85, 0.72, 1.3, 7.2, 8.6, 0.6, 0],
+  // 2. the rewind stays close so the chips are seen coming off...
+  [1.1, 0.7, 1.3, 7.6, 9.0, 0.62, 0],
+  // ...then the install: pull back and up so the roll, the sheet and the car all fit
+  [1.26, 0.42, 1.12, 11.5, 15.5, 1.2, 0],
+  [1.48, 0.3, 1.04, 12, 16.5, 1.45, 0],
+  [1.64, 0.3, 1.06, 11.5, 16, 1.3, 0],
+  [1.82, 0.52, 1.2, 9.6, 12.5, 0.85, 0],
+  [1.97, 0.74, 1.3, 9.2, 10.5, 0.6, 0],
+  // 3. with film: swoop down to a low shot on the nose, tracking slowly along it as the stones hit
+  [2.14, 1.15, 1.42, 6.0, 7.8, 0.55, 1.2],
+  [2.9, 0.86, 1.47, 5.2, 6.8, 0.5, 1.5],
+  [3.0, 0.84, 1.47, 5.2, 6.8, 0.5, 1.5],
 ]
 
 const cr = (p0: number, p1: number, p2: number, p3: number, t: number) => {
@@ -43,11 +45,11 @@ export function heroView(u: number, aspect: number, out: View) {
   const t = THREE.MathUtils.clamp((u - b[0]) / (c[0] - b[0] || 1), 0, 1)
   const v = (k: number) => cr(a[k], b[k], c[k], d[k], t)
   // install: aim between the car and the roll ahead of its nose; portrait also looks more along the car
-  const install = THREE.MathUtils.smoothstep(u, 1.0, 1.2) * (1 - THREE.MathUtils.smoothstep(u, 1.6, 1.85))
+  const install = THREE.MathUtils.smoothstep(u, 1.14, 1.3) * (1 - THREE.MathUtils.smoothstep(u, 1.62, 1.86))
   out.az = v(1) + (aspect < 1 ? install * 0.75 : 0)
   out.pol = v(2)
   out.dist = aspect < 1 ? v(4) : v(3)
-  out.lx = install * (aspect < 1 ? 1.1 : 0.7)
+  out.lx = v(6) + install * (aspect < 1 ? 1.1 : 0.7)
   out.ly = v(5)
   return out
 }

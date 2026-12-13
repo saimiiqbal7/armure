@@ -188,6 +188,9 @@ export function FilmRoll({ car, carTop, isTouch }: Props) {
       fragmentShader: 'varying float vY;void main(){float v=clamp(vY/4.,0.,.9999)*255.;gl_FragColor=vec4(floor(v)/255.,fract(v),0.,1.);}',
     })
     const parent = car.parent
+    // measure the car parked in the middle, even if the page loaded mid-drive (screen 1)
+    const carX = car.position.x
+    car.position.x = 0
     tmp.add(car)
     const prev = gl.getRenderTarget()
     const prevColor = gl.getClearColor(new THREE.Color())
@@ -201,6 +204,7 @@ export function FilmRoll({ car, carTop, isTouch }: Props) {
     gl.setRenderTarget(prev)
     gl.setClearColor(prevColor, prevAlpha)
     parent?.add(car)
+    car.position.x = carX
     rt.dispose()
     ;(tmp.overrideMaterial as THREE.ShaderMaterial).dispose()
 

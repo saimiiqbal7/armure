@@ -5,11 +5,12 @@ import * as THREE from 'three'
 // three's own loader, so it matches the transcoder copied from the same three.js version
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { createFilmMaterial, MAXH } from './filmMaterial'
-import { INSTALL, SCREENS, STORM_HITS, STORM_SECONDS, clamp01, phase, smooth } from './stages'
+import { DRIVE, INSTALL, SCREENS, STORM_HITS, STORM_SECONDS, clamp01, driveX, easeInOut, phase, smooth } from './stages'
 import { heroStore, page, scrollStory } from './store'
 import { FilmRoll } from './FilmRoll'
 import { applyView, heroView, sceneView, type View } from './camera'
-import { PageFx, weights } from './PageFx'
+import { PageFx, roadTravel, weights } from './PageFx'
+import { rollWheels, splitWheels } from './wheels'
 import { ambientFactor, frames } from './frames'
 
 export const CAR_URL = '/car.glb'
@@ -37,6 +38,8 @@ type Props = {
   reduced: boolean
   /** Fixed-frame render for the poster/OG script: the opening frame, no motion. */
   capture?: boolean
+  /** With capture: the car parked in the middle rather than at the start of its drive (OG image). */
+  parked?: boolean
   /**
    * Touch-first device. Turns off the expensive extras: glass transmission (an extra full-scene render
    * pass every frame), clearcoat on the paint and the film roll, and halves the shadow map and the dust.
@@ -83,7 +86,7 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
  * Story position comes from the page scroll (scrollStory); every effect is a pure function of it,
  * so the story plays forwards and backwards with the scrollbar.
  */
-export function HeroScene({ reduced, capture, isTouch = false }: Props) {
+export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) {
   const { gl, scene, camera, size } = useThree()
   const gltf = useCar(gl)
 
@@ -216,6 +219,9 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
       const ws = paintMeshes[0].matrixWorld.getMaxScaleOnAxis()
       filmMat.uniforms.uInf.value = 0.008 / ws
     }
+    // the four wheels, split out of the tyre and hubcap meshes so they can roll (screen 1 drive, installers)
+    const wheels = splitWheels(car)
+
     // impact targets: front-facing paint seen from ahead
     const ray = new THREE.Raycaster()
     for (let i = 0; i < 600 && targets.length < 70; i++) {
@@ -228,7 +234,7 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
         if (n.x > -0.1 && n.y > -0.2) targets.push({ p: h.point.clone(), n })
       }
     }
-    return { car, filmMat, hitArr, films, paintMeshes, targets, box, paint, glass }
+    return { car, filmMat, hitArr, films, paintMeshes, targets, box, paint, glass, wheels }
   }, [gltf, isTouch])
 
 
@@ -276,13 +282,26 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
       dSpd[i] = rand(5, 11)
     }
     dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3))
-    const dMat = new THREE.PointsMaterial({ color: 0xb9ab92, size: 0.025, transparent: true, opacity: 0, depthWrite: false })
+    // round, soft-edged dust (points are square by default, which shows in the close shots)
+    const dot = document.createElement('canvas')
+    dot.width = dot.height = 32
+    const g = dot.getContext('2d')!
+    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.8)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 32, 32)
+    const dMat = new THREE.PointsMaterial({ color: 0xb9ab92, size: 0.025, map: new THREE.CanvasTexture(dot), transparent: true, opacity: 0, depthWrite: false })
     const dust = new THREE.Points(dGeo, dMat)
     dust.frustumCulled = false
 
+    // rocks and chips travel with the car (screen 1 drive); the dust stays in the world
     const group = new THREE.Group()
-    group.add(rocks, chips, dust)
-    return { hits, rocks, chips, chipMat, DUST, dGeo, dPos, dSpd, dMat, group }
+    group.add(rocks, chips)
+    const world = new THREE.Group()
+    world.add(group, dust)
+    return { hits, rocks, chips, chipMat, DUST, dGeo, dPos, dSpd, dMat, group, world }
   }, [rig, isTouch])
 
   useEffect(() => {
@@ -291,6 +310,7 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
   }, [])
 
   const warm = useRef(false)
+  const keyLight = useRef<THREE.DirectionalLight>(null)
   const idle = useRef(false)
   const view = useRef<View | null>(null)
   const want = useRef<View>({ az: 0, pol: 0, dist: 0, lx: 0, ly: 0 })
@@ -318,19 +338,35 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
 
     const hero = page.scene === 'hero'
 
+    // screen 1: the car drives in from the left and stops in the middle; the wheels roll with it
+    const carX = parked ? 0 : hero || capture ? driveX(u) : 0
+    rig.car.position.x = carX
+    storm.group.position.x = carX
+    rollWheels(rig.wheels, carX + roadTravel.d)
+    if (keyLight.current) {
+      // keep the shadow frustum on the car
+      keyLight.current.position.x = 5 + carX
+      keyLight.current.target.position.x = carX
+      keyLight.current.target.updateMatrixWorld()
+    }
+
     // screen-local progress
     const q1 = clamp01(u)
     const q2 = clamp01(u - 1)
     const q3 = clamp01(u - 2)
     const filmOn = u > 1 + INSTALL.seal[0]
-    const tau = (u < 1.5 ? q1 : q3) * STORM_SECONDS // storm time: screen 1, then the replay in screen 3
-    const withFilm = u >= 1.5
+    // storm time: screen 1 plays forwards, the start of screen 2 plays it backwards (the rewind),
+    // screen 3 replays it on the filmed car
+    const rew = phase(q2, INSTALL.rewind)
+    const rewinding = u > 1 && u < 2 && rew < 1
+    const tau = (u <= 1 ? q1 : u < 2 ? 1 - easeInOut(rew) : q3) * STORM_SECONDS
+    const withFilm = u >= 2
 
     // rocks: in flight towards the target, then bouncing off
     const R = storm.rocks
     storm.hits.forEach((hit, i) => {
       const a = tau - (hit.h - hit.f)
-      const live = hero && (u < 1 || (u > 2 && u < 2.995)) && a > 0 && tau - hit.h < 1.2
+      const live = hero && (u < 1 || rewinding || (u > 2 && u < 2.995)) && a > 0 && tau - hit.h < 1.2
       if (!live) return R.setMatrixAt(i, HIDDEN)
       if (tau < hit.h) _p.lerpVectors(hit.start, hit.tg.p, a / hit.f)
       else {
@@ -346,12 +382,11 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
     })
     R.instanceMatrix.needsUpdate = true
 
-    // chips: one per landed stone in screen 1; cleared (fresh paint) at the start of screen 2
+    // chips: one per landed stone in screen 1; the rewind takes them back off one by one
     let landed = 0
     while (landed < storm.hits.length && storm.hits[landed].h <= tau) landed++
     storm.chips.count = withFilm ? 0 : landed
-    storm.chipMat.opacity = u <= 1 ? 1 : 1 - phase(q2, INSTALL.clearChips)
-    storm.chips.visible = storm.chipMat.opacity > 0.01
+    storm.chips.visible = storm.chips.count > 0
 
     // film: sealed on at the end of screen 2; gold ripples where stones hit it in screen 3
     const seal = phase(q2, INSTALL.seal)
@@ -367,23 +402,28 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
     for (; slot < MAXH; slot++) rig.hitArr[slot].set(0, -99, 0, -99)
 
     // dust: drifts in real time during both storms
-    const inStorm = !reduced && !capture && hero && (u < 0.97 || u > 2.03)
+    const inStorm = !reduced && !capture && hero && (u < 0.97 || rewinding || u > 2.03)
     const drive = reduced ? 0 : weights.installers
     const dustTarget = Math.max(inStorm ? 0.75 : 0, drive * 0.6)
     storm.dMat.opacity = Math.abs(dustTarget - storm.dMat.opacity) < 0.003 ? dustTarget : THREE.MathUtils.lerp(storm.dMat.opacity, dustTarget, 1 - Math.exp(-dt * 3))
     if (storm.dMat.opacity > 0.01 && adt > 0) {
       const dPos = storm.dPos
       for (let i = 0; i < storm.DUST; i++) {
-        dPos[i * 3] -= storm.dSpd[i] * adt
+        // the dust streams the other way during the rewind
+        dPos[i * 3] -= storm.dSpd[i] * adt * (rewinding ? -1.6 : 1)
         dPos[i * 3 + 1] += Math.sin(now * 3 + i) * 0.002
         if (dPos[i * 3] < -5) dPos[i * 3] = 14
+        else if (dPos[i * 3] > 14) dPos[i * 3] = -5
       }
       storm.dGeo.attributes.position.needsUpdate = true
     }
 
     // camera: hero keyframes by story position, then one view per page scene (camera.ts), eased between
     const aspect = size.width / size.height
-    if (hero || capture) heroView(u, aspect, want.current)
+    if (hero || capture) {
+      heroView(u, aspect, want.current)
+      want.current.lx += carX * (aspect < 1 ? DRIVE.followPortrait : DRIVE.follow)
+    }
     else sceneView(page.scene, page.p, aspect, want.current)
     if (!view.current) view.current = { ...want.current }
     const V = view.current
@@ -414,6 +454,7 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
     <>
       <hemisphereLight args={[0x8fa3d9, 0x05070f, 0.5 * Math.PI]} />
       <directionalLight
+        ref={keyLight}
         position={[5, 8, 4]}
         intensity={2.2 * Math.PI}
         castShadow
@@ -430,7 +471,7 @@ export function HeroScene({ reduced, capture, isTouch = false }: Props) {
       </mesh>
       <primitive object={rig.car} />
       <FilmRoll car={rig.car} carTop={rig.box.max.y} isTouch={isTouch} />
-      <primitive object={storm.group} />
+      <primitive object={storm.world} />
       {!capture && (
         <PageFx car={rig.car} paint={rig.paint} glass={rig.glass} box={rig.box} reduced={reduced} isTouch={isTouch} />
       )}

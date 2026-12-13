@@ -151,6 +151,10 @@ main, footer { position: relative; z-index: 1; }
   margin: 12px 0 14px; text-wrap: balance; text-shadow: 0 2px 24px rgb(7 12 31 / .55);
 }
 .hero-head [data-accent='bad'] { color: var(--color-chip); }
+.hero-head--cta { font-size: clamp(30px, 4.2vw, 56px); }
+.hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+.hero-cta .btn { background-color: rgb(7 12 31 / .55); }
+.hero-cta .btn-primary { background-color: var(--color-mustard); }
 .hero-head [data-accent='good'] { color: var(--color-mustard); }
 .hero-sub { color: var(--color-bone); opacity: .82; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; max-width: 42ch; text-align: center; text-shadow: 0 1px 12px rgb(7 12 31 / .8); }
 

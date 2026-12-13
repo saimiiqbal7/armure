@@ -17,6 +17,9 @@ export const weights: Record<SceneName, number> = {
   contact: 0,
 }
 
+/** Distance the car has "driven" in the installers section (metres), so HeroScene can roll the wheels. */
+export const roadTravel = { d: 0 }
+
 /** Paint/glass targets per product finish. */
 const FINISHES: Record<Finish, { color?: number; rough: number; metal: number; coat: number; coatRough: number; tint: number }> = {
   gloss: { rough: 0.3, metal: 0.6, coat: 1, coatRough: 0.04, tint: 0 },
@@ -164,6 +167,7 @@ export function PageFx({ car, paint, glass, box, reduced, isTouch }: Props) {
     if (wi > 0.01 || S.roadOn) {
       S.roadOn = wi > 0.01
       S.road += (now - S.roadT) * 16 * wi
+      roadTravel.d = S.road
       const mat = fx.dashes.material as THREE.MeshBasicMaterial
       mat.opacity = 0.75 * wi
       fx.LANES.forEach((z, l) =>

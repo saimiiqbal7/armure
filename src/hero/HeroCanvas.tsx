@@ -10,6 +10,8 @@ type Props = {
   isTouch: boolean
   reduced: boolean
   capture?: boolean
+  /** capture only: car parked in the middle instead of at the start of its drive (OG image) */
+  parked?: boolean
 }
 
 /** DPR steps the PerformanceMonitor moves between (below the device cap). */
@@ -26,7 +28,7 @@ const MAX_FLIPS = 4
  * (never above the screen's own), and PerformanceMonitor steps it down when the frame rate falls and back
  * up when it recovers.
  */
-export default function HeroCanvas({ isTouch, reduced, capture }: Props) {
+export default function HeroCanvas({ isTouch, reduced, capture, parked }: Props) {
   const maxDpr = capture ? 1 : Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2)
   const [dpr, setDpr] = useState(maxDpr)
   const [hidden, setHidden] = useState(() => document.hidden)
@@ -86,7 +88,7 @@ export default function HeroCanvas({ isTouch, reduced, capture }: Props) {
         />
       )}
       <Suspense fallback={null}>
-        <HeroScene reduced={reduced} capture={capture} isTouch={isTouch} />
+        <HeroScene reduced={reduced} capture={capture} parked={parked} isTouch={isTouch} />
       </Suspense>
     </Canvas>
   )
