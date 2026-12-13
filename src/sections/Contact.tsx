@@ -81,7 +81,7 @@ export function Contact() {
                 </dd>
               </div>
             </dl>
-            <p className="mt-10 inline-block border border-mustard/70 px-5 py-3 font-display text-sm uppercase md:text-base">
+            <p className="mt-10 inline-block rounded-xl border border-mustard/70 px-5 py-3 font-display text-sm uppercase md:text-base">
               {site.name} <span className="px-1.5 text-mustard">|</span> {site.tagline}
             </p>
           </div>

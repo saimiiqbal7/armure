@@ -65,7 +65,7 @@ function LayerDiagram({ film }: { film: PpfFilm }) {
       <svg viewBox={`0 0 340 ${H}`} width="100%" role="img" aria-label={`${film.name} layers: ${DIAGRAM_ORDER.map((k) => `${LAYER_NAMES[k]} ${film.layers[k]} µm`).join(', ')}`}>
         {rows.map(({ k, y, h, ly }) => (
           <g key={k}>
-            <rect x="0" y={y} width="170" height={h} fill={DIAGRAM_FILL[k]} stroke="rgb(207 226 255 / .7)" strokeWidth="1" />
+            <rect x="0" y={y} width="170" height={h} rx={Math.min(4, h / 2)} fill={DIAGRAM_FILL[k]} stroke="rgb(207 226 255 / .7)" strokeWidth="1" />
             <text x="184" y={ly} dominantBaseline="middle" fontSize="12" fill="#ece7dc" letterSpacing="1">
               {LAYER_NAMES[k].toUpperCase()}
               <tspan fill="#f2c14e" dx="8">
@@ -141,7 +141,7 @@ function RayDiagram() {
   return (
     <figure className="layer-diagram mt-6">
       <svg viewBox="0 0 340 160" width="100%" role="img" aria-label="Infrared rays striking tinted glass: almost all reflect away, a small fraction passes through">
-        <rect x="200" y="10" width="10" height="140" fill="rgb(20 28 50 / .9)" stroke="rgb(207 226 255 / .6)" />
+        <rect x="200" y="10" width="10" height="140" rx="3" fill="rgb(20 28 50 / .9)" stroke="rgb(207 226 255 / .6)" />
         {hits.map((y, i) => (
           <g key={y} stroke="#ffb15c" strokeWidth="2" fill="none" opacity={0.85}>
             <path d={`M ${80} ${y - 26} L 200 ${y}`} />
@@ -173,7 +173,7 @@ function ProductRow({ film }: { film: Film }) {
     >
       <div className="container-x">
         <div className="product-card">
-          {film.image && <img src={film.image} alt={`${film.name} installed on a car`} className="mb-6 aspect-[16/10] w-full object-cover" loading="lazy" />}
+          {film.image && <img src={film.image} alt={`${film.name} installed on a car`} className="mb-6 aspect-[16/10] w-full rounded-xl object-cover" loading="lazy" />}
           <p className="eyebrow">{film.category === 'window' ? 'Window film' : film.tier ? `Paint protection film · Tier ${film.tier}` : 'Paint protection film'}</p>
           <h3 id={`product-${film.id}-title`} className="mt-2 font-display text-[clamp(2rem,4.5vw,3.25rem)] uppercase leading-none text-mustard">
             {film.name}

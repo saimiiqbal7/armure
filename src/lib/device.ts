@@ -24,8 +24,9 @@ type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolea
 
 /**
  * Decides, before any three.js code is requested, whether this device gets the 3D scene.
- * Posters instead when: prefers-reduced-motion, Save-Data, deviceMemory <= 4 GB, hardwareConcurrency <= 4,
- * or no WebGL2. `?3d=on` / `?3d=off` override the check (for testing on any machine).
+ * Posters instead when: prefers-reduced-motion, Save-Data, deviceMemory under 4 GB, fewer than 4 CPU cores,
+ * or no WebGL2. 4 GB / 4-core phones get the lighter touch-device 3D (HeroCanvas), which also drops resolution
+ * on its own if the frame rate falls. `?3d=on` / `?3d=off` override the check (for testing on any machine).
  */
 export function liteReason(): LiteReason | null {
   const force = new URLSearchParams(location.search).get('3d')
@@ -35,8 +36,8 @@ export function liteReason(): LiteReason | null {
   if (prefersReducedMotion()) return 'reduced-motion'
   if (nav.connection?.saveData) return 'save-data'
   // deviceMemory is Chromium-only; elsewhere it is undefined and this check is skipped
-  if (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) return 'low-memory'
-  if (nav.hardwareConcurrency !== undefined && nav.hardwareConcurrency <= 4) return 'few-cores'
+  if (nav.deviceMemory !== undefined && nav.deviceMemory < 4) return 'low-memory'
+  if (nav.hardwareConcurrency !== undefined && nav.hardwareConcurrency < 4) return 'few-cores'
   if (!hasWebGL2()) return 'no-webgl2'
   return null
 }

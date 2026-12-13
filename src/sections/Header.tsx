@@ -90,7 +90,7 @@ export function Header() {
                   </button>
                   <ul
                     id="products-menu"
-                    className={`absolute left-1/2 top-full w-56 -translate-x-1/2 border border-bone/10 bg-navy py-2 shadow-2xl shadow-black/50 transition-all ${
+                    className={`absolute left-1/2 top-full w-56 -translate-x-1/2 overflow-hidden rounded-xl border border-bone/10 bg-navy py-2 shadow-2xl shadow-black/50 transition-all ${
                       products ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-1 opacity-0'
                     }`}
                   >
