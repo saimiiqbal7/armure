@@ -2,7 +2,9 @@
 
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export const isMobileViewport = () => window.matchMedia('(max-width: 767px)').matches
+/** Touch-first device (phones, tablets): no hover, coarse pointer. */
+export const isTouchDevice = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches ||
+  (navigator.maxTouchPoints > 0 && !window.matchMedia('(hover: hover)').matches)
 
 export function hasWebGL() {
   try {

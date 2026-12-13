@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
-import { hasWebGL, isMobileViewport, onFirstInteraction, prefersReducedMotion } from '../lib/device'
+import { hasWebGL, isTouchDevice, onFirstInteraction, prefersReducedMotion } from '../lib/device'
 import { heroStore, useHero } from './store'
 import { startDirector } from './director'
 
@@ -30,11 +30,11 @@ export function Stage() {
   const [mode, setMode] = useState<Mode>('pending')
   const [mount, setMount] = useState(false)
   const [reduced, setReduced] = useState(false)
-  const [mobile, setMobile] = useState(false)
+  const [touch, setTouch] = useState(false)
   const { ready, failed } = useHero()
 
   useEffect(() => {
-    setMobile(isMobileViewport())
+    setTouch(isTouchDevice())
     setReduced(prefersReducedMotion())
     if (!hasWebGL()) {
       setMode('static')
@@ -68,7 +68,7 @@ export function Stage() {
         <div className="hero-canvas" data-ready={ready}>
           <LoadBoundary>
             <Suspense fallback={null}>
-              <HeroCanvas active isMobile={mobile} reduced={reduced} />
+              <HeroCanvas isTouch={touch} reduced={reduced} />
             </Suspense>
           </LoadBoundary>
         </div>

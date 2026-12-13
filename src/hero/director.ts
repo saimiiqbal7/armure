@@ -1,4 +1,5 @@
 import { page, type Finish, type SceneName } from './store'
+import { frames } from './frames'
 
 /**
  * Scroll director for the fixed 3D backdrop. Every page section carries `data-scene` (and optionally
@@ -26,6 +27,7 @@ export function startDirector(veil: HTMLElement | null) {
       if (r.top <= mid && r.bottom > mid) finish = el.dataset.finish as Finish
     }
     page.finish = finish
+    frames.kick()
   }
   const onScroll = () => {
     if (!raf) raf = requestAnimationFrame(update)

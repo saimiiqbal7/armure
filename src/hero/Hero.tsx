@@ -3,6 +3,7 @@ import { site } from '../config/site'
 import { prefersReducedMotion } from '../lib/device'
 import { SCREENS, SCREEN_VH } from './stages'
 import { scrollStory } from './store'
+import { frames } from './frames'
 
 /**
  * Where each text panel sits in the scroll (story position u at which it rests at REST).
@@ -33,6 +34,7 @@ export function Hero() {
       const unit = (rect.height - vh) / SCREENS.length // one screen of scrolling, in px
       const u = Math.min(SCREENS.length, Math.max(0, -rect.top / unit))
       scrollStory.target = u
+      frames.kick()
       if (cue.current) cue.current.style.opacity = String(Math.max(0, 1 - u * 6))
       panels.current.forEach((p, k) => {
         if (!p) return

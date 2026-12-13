@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { INSTALL, easeInOut, phase, smooth } from './stages'
 import { scrollStory } from './store'
+import { frames } from './frames'
 
 /** Cut piece size: a little longer and wider than the car (4.6 m long, ~1.8 m wide), so it wraps the edges. */
 const L = 4.9
@@ -71,6 +72,8 @@ type Props = {
   car: THREE.Object3D
   /** top of the car body (world y) */
   carTop: number
+  /** touch device: no clearcoat on the film materials */
+  isTouch: boolean
 }
 
 /**
@@ -79,7 +82,7 @@ type Props = {
  * onto the body's real shape (a heightmap rendered from above). HeroScene then runs the film shader's gold sweep to seal it.
  * Every pose is a pure function of the scroll position.
  */
-export function FilmRoll({ car, carTop }: Props) {
+export function FilmRoll({ car, carTop, isTouch }: Props) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   useEffect(() => {
@@ -103,7 +106,7 @@ export function FilmRoll({ car, carTop }: Props) {
         transparent: true,
         opacity: 0.62,
         roughness: 0.12,
-        clearcoat: 1,
+        clearcoat: isTouch ? 0 : 1,
         clearcoatRoughness: 0.05,
         side: THREE.DoubleSide,
         depthWrite: false,
@@ -132,7 +135,7 @@ export function FilmRoll({ car, carTop }: Props) {
     const roll = new THREE.Group()
     const wound = new THREE.Mesh(
       new THREE.CylinderGeometry(1, 1, ROLL_LEN, 56, 1).rotateX(Math.PI / 2),
-      new THREE.MeshPhysicalMaterial({ color: '#c9dcfb', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.92 }),
+      new THREE.MeshPhysicalMaterial({ color: '#c9dcfb', roughness: 0.18, clearcoat: isTouch ? 0 : 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.92 }),
     )
     const core = new THREE.Mesh(
       new THREE.CylinderGeometry(0.09, 0.09, ROLL_LEN + 0.16, 24).rotateX(Math.PI / 2),
@@ -164,7 +167,7 @@ export function FilmRoll({ car, carTop }: Props) {
     group.add(piece, feed, line, tip)
 
     return { group, sheetY, piece, pieceGeo, pieceMat, base, clip, stub, stubMat, feed, roll, spin, wound, core, bands, bandMat, seam, line, tip, hmap: null as Float32Array | null, key: '', warm: false }
-  }, [carTop])
+  }, [carTop, isTouch])
 
   /**
    * Car surface height over the piece's final footprint (centred on the car): one orthographic render
@@ -258,7 +261,7 @@ export function FilmRoll({ car, carTop }: Props) {
     const on = q > 0 && q < 1
     B.group.visible = on
     if (!on) return
-    const now = state.clock.elapsedTime
+    const now = frames.t
 
     const rollIn = 1 - Math.pow(1 - phase(q, INSTALL.rollIn), 3)
     const unroll = easeInOut(phase(q, INSTALL.unroll))

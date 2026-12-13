@@ -28,7 +28,7 @@ export function CaptureView() {
 
   return (
     <div id="capture" style={{ position: 'relative', width: dims[0], height: dims[1], overflow: 'hidden' }}>
-      <HeroCanvas active isMobile={false} reduced capture />
+      <HeroCanvas isTouch={false} reduced capture />
       {kind === 'og' && (
         <div className="absolute inset-0 flex flex-col justify-end p-14" style={{ background: 'linear-gradient(to top, rgb(7 12 31 / .95), rgb(7 12 31 / .6) 40%, rgb(7 12 31 / 0) 65%)' }}>
           <img src="/brand/logo.webp" alt="" style={{ height: 110, width: 'auto', alignSelf: 'flex-start' }} />

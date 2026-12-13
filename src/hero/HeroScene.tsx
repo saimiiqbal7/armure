@@ -8,6 +8,7 @@ import { heroStore, page, scrollStory } from './store'
 import { FilmRoll } from './FilmRoll'
 import { applyView, heroView, sceneView, type View } from './camera'
 import { PageFx, weights } from './PageFx'
+import { ambientFactor, frames } from './frames'
 
 export const CAR_URL = '/car.glb'
 
@@ -21,7 +22,11 @@ type Props = {
   reduced: boolean
   /** Fixed-frame render for the poster/OG script: the opening frame, no motion. */
   capture?: boolean
-  isMobile?: boolean
+  /**
+   * Touch-first device. Turns off the expensive extras: glass transmission (an extra full-scene render
+   * pass every frame), clearcoat on the paint and the film roll, and halves the shadow map and the dust.
+   */
+  isTouch?: boolean
 }
 
 const rand = THREE.MathUtils.randFloat
@@ -63,7 +68,7 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
  * Story position comes from the page scroll (scrollStory); every effect is a pure function of it,
  * so the story plays forwards and backwards with the scrollbar.
  */
-export function HeroScene({ reduced, capture }: Props) {
+export function HeroScene({ reduced, capture, isTouch = false }: Props) {
   const { gl, scene, camera, size } = useThree()
   const gltf = useGLTF(CAR_URL)
 
@@ -108,7 +113,7 @@ export function HeroScene({ reduced, capture }: Props) {
   // ---- car + film (setupCar) ------------------------------------------------
   const rig = useMemo(() => {
     const { material: filmMat, hitArr } = createFilmMaterial()
-    const paint = new THREE.MeshPhysicalMaterial({ color: 0x1b3ccf, metalness: 0.6, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 })
+    const paint = new THREE.MeshPhysicalMaterial({ color: 0x1b3ccf, metalness: 0.6, roughness: 0.3, clearcoat: isTouch ? 0 : 1, clearcoatRoughness: 0.04 })
     const car = new THREE.Group()
     const films: THREE.Mesh[] = []
     const paintMeshes: THREE.Mesh[] = []
@@ -170,7 +175,11 @@ export function HeroScene({ reduced, capture }: Props) {
       if (!mesh.isMesh) return
       // window glass: the transmissive material named "Material" (tinted for the Window Film product)
       const gm = mesh.material as THREE.MeshPhysicalMaterial
-      if (gm && gm.name === 'Material' && gm.isMeshPhysicalMaterial && !glass.includes(gm)) glass.push(gm)
+      if (gm && gm.name === 'Material' && gm.isMeshPhysicalMaterial && !glass.includes(gm)) {
+        // transmission makes three.js render the whole scene again into a texture every frame
+        if (isTouch) gm.transmission = 0
+        glass.push(gm)
+      }
       mesh.castShadow = true
       mesh.receiveShadow = true
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
@@ -205,7 +214,7 @@ export function HeroScene({ reduced, capture }: Props) {
       }
     }
     return { car, filmMat, hitArr, films, paintMeshes, targets, box, paint, glass }
-  }, [gltf])
+  }, [gltf, isTouch])
 
 
   // ---- storm schedule: the same 60 stones for both storms ------------------------------------
@@ -241,7 +250,7 @@ export function HeroScene({ reduced, capture }: Props) {
     chips.count = 0
     chips.frustumCulled = false
 
-    const DUST = 1400
+    const DUST = isTouch ? 700 : 1400
     const dGeo = new THREE.BufferGeometry()
     const dPos = new Float32Array(DUST * 3)
     const dSpd = new Float32Array(DUST)
@@ -259,15 +268,15 @@ export function HeroScene({ reduced, capture }: Props) {
     const group = new THREE.Group()
     group.add(rocks, chips, dust)
     return { hits, rocks, chips, chipMat, DUST, dGeo, dPos, dSpd, dMat, group }
-  }, [rig])
+  }, [rig, isTouch])
 
   useEffect(() => {
     heroStore.set({ ready: true })
     return () => heroStore.set({ ready: false })
   }, [])
 
-  const clock = useRef(0)
   const warm = useRef(false)
+  const idle = useRef(false)
   const view = useRef<View | null>(null)
   const want = useRef<View>({ az: 0, pol: 0, dist: 0, lx: 0, ly: 0 })
   const last = SCREENS.length
@@ -280,8 +289,11 @@ export function HeroScene({ reduced, capture }: Props) {
       rig.films.forEach((m) => (m.visible = true))
       state.gl.compile(rig.car, state.camera, state.scene)
     }
-    if (!capture) clock.current += dt
-    const now = clock.current
+    // ambient motion (dust, sheen, light sweep, road) plays for a while after the last input, then slows to rest
+    const amb = capture || reduced ? 0 : ambientFactor()
+    const adt = dt * amb
+    frames.t += adt
+    const now = frames.t
 
     // ease the story position towards the scroll position (no easing for reduced motion)
     const S = scrollStory
@@ -342,11 +354,12 @@ export function HeroScene({ reduced, capture }: Props) {
     // dust: drifts in real time during both storms
     const inStorm = !reduced && !capture && hero && (u < 0.97 || u > 2.03)
     const drive = reduced ? 0 : weights.installers
-    storm.dMat.opacity = THREE.MathUtils.lerp(storm.dMat.opacity, Math.max(inStorm ? 0.75 : 0, drive * 0.6), 0.05)
-    if (storm.dMat.opacity > 0.01) {
+    const dustTarget = Math.max(inStorm ? 0.75 : 0, drive * 0.6)
+    storm.dMat.opacity = Math.abs(dustTarget - storm.dMat.opacity) < 0.003 ? dustTarget : THREE.MathUtils.lerp(storm.dMat.opacity, dustTarget, 1 - Math.exp(-dt * 3))
+    if (storm.dMat.opacity > 0.01 && adt > 0) {
       const dPos = storm.dPos
       for (let i = 0; i < storm.DUST; i++) {
-        dPos[i * 3] -= storm.dSpd[i] * dt
+        dPos[i * 3] -= storm.dSpd[i] * adt
         dPos[i * 3 + 1] += Math.sin(now * 3 + i) * 0.002
         if (dPos[i * 3] < -5) dPos[i * 3] = 14
       }
@@ -360,9 +373,26 @@ export function HeroScene({ reduced, capture }: Props) {
     if (!view.current) view.current = { ...want.current }
     const V = view.current
     const kc = capture || reduced ? 1 : 1 - Math.exp(-dt * (hero && weights.hero > 0.97 ? 12 : 2.2))
-    for (const key of ['az', 'pol', 'dist', 'lx', 'ly'] as const) V[key] += (want.current[key] - V[key]) * kc
+    let camMoving = false
+    for (const key of ['az', 'pol', 'dist', 'lx', 'ly'] as const) {
+      const d = want.current[key] - V[key]
+      // 5e-4 rad is ~4 mm at the camera's distance: invisible, and lets the frameloop settle sooner
+      if (Math.abs(d) > 5e-4) camMoving = true
+      V[key] = Math.abs(d) > 5e-4 ? V[key] + d * kc : want.current[key]
+    }
     applyView(V, state.camera as THREE.PerspectiveCamera)
     rig.filmMat.uniforms.uCam.value.copy(state.camera.position)
+
+    // demand rendering: ask for another frame only while something is still moving
+    if (capture) return
+    const busy = amb > 0 || camMoving || S.u !== target || frames.fxBusy || storm.dMat.opacity !== dustTarget
+    if (busy) {
+      idle.current = false
+      state.invalidate()
+    } else if (!idle.current) {
+      idle.current = true
+      frames.onIdle?.()
+    }
   })
 
   return (
@@ -372,7 +402,7 @@ export function HeroScene({ reduced, capture }: Props) {
         position={[5, 8, 4]}
         intensity={2.2 * Math.PI}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={isTouch ? [512, 512] : [1024, 1024]}
         shadow-camera-left={-5}
         shadow-camera-right={5}
         shadow-camera-top={5}
@@ -384,10 +414,10 @@ export function HeroScene({ reduced, capture }: Props) {
         <meshStandardMaterial color={0x0c1430} roughness={0.35} metalness={0.2} />
       </mesh>
       <primitive object={rig.car} />
-      <FilmRoll car={rig.car} carTop={rig.box.max.y} />
+      <FilmRoll car={rig.car} carTop={rig.box.max.y} isTouch={isTouch} />
       <primitive object={storm.group} />
       {!capture && (
-        <PageFx car={rig.car} paint={rig.paint} glass={rig.glass} box={rig.box} reduced={reduced} />
+        <PageFx car={rig.car} paint={rig.paint} glass={rig.glass} box={rig.box} reduced={reduced} isTouch={isTouch} />
       )}
     </>
   )

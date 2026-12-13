@@ -111,7 +111,9 @@ This writes `public/hero/poster.webp`, `poster-mobile.webp` and `public/og-image
 ## Performance
 
 - The 3D chunk (~270 KB gzipped) and the model (526 KB) load after first paint: on the first interaction, or 2.5 s after page load. Until then the poster shows.
-- Pixel ratio is capped at 1.5 on mobile. PerformanceMonitor drops it when the frame rate falls. Rendering stops when the hero is offscreen.
+- **Rendering on demand** (`src/hero/frames.ts`): the canvas uses `frameloop="demand"`. Scroll and resize request frames; the scene keeps requesting them only while something is still easing, plus 3 s of ambient motion (dust, film sheen, light sweep, road) after the last input, which then slows to rest over 0.8 s. A still page renders zero frames. A hidden tab renders nothing (`frameloop="never"` on `visibilitychange`).
+- **Pixel ratio:** capped at 1.5 on touch devices and 2 elsewhere, never above the screen's own. PerformanceMonitor steps it down (×0.75, floor 0.85) when the frame rate falls below 40 and back up above 58; it is remounted whenever the scene goes idle so idle gaps never read as low FPS. After 4 changes it stops adapting.
+- **Touch devices** (`(hover: none) and (pointer: coarse)`) skip the expensive extras: glass transmission (an extra full-scene render pass per frame), clearcoat on the paint and on the film roll and sheet, MSAA, and they get a 512 px shadow map (1024 elsewhere) and half the dust particles. There is no post-processing to disable.
 - CSS is inlined into the pre-rendered HTML. Fonts (Archivo Black, Archivo) are self-hosted, latin subset.
 
 Lighthouse mobile, on a local production preview: **Performance 86–98 across runs (98 on the latest, with the car behind the whole page) · Accessibility 100 · Best Practices 100 · SEO 100**. Initial transfer is 232 KB.
