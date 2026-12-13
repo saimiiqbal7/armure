@@ -30,18 +30,21 @@ Node 20 or newer.
 | **"View more" links** | `src/data/films.ts` → `moreHref` | Currently open the compare view above the product rows (`#compare`). Point them at product pages or PDFs when they exist. |
 | **Social links** | `src/config/site.ts` → `social` | Facebook and Instagram point at the generic home pages. WhatsApp uses `contact.whatsapp`. |
 | **Warranty terms link** | `src/config/site.ts` → `warrantyTermsUrl` | Currently `#`. |
-| **Installer list** | `src/data/installers.json` | 3 dummy entries (555 numbers, example.com sites). Keep the same fields. |
+| **Installer social links** | `src/data/installers.ts` → `facebook`, `instagram` | Facebook and Instagram URLs for all installers. Icons only appear once a URL is set. |
 | **Contact form** | `src/sections/Contact.tsx` → `submitContact()` | **Stub: logs to the console, sends nothing.** Wire to Formspree, Netlify Forms or your own endpoint. |
 | **Contact details / tagline** | `src/config/site.ts` | Phone, email, address, WhatsApp number. |
 | **Podcast video** | `src/sections/Podcast.tsx` | PakWheels podcast (YouTube `6w13W0xGCoU`). Thumbnail is self-hosted at `public/podcast/thumbnail.webp`; the YouTube player (youtube-nocookie) only loads when the visitor presses play. To swap videos, change `VIDEO_ID`/`VIDEO_TITLE` and replace the thumbnail. |
 | **Domain** | `index.html`, `public/robots.txt`, `public/sitemap.xml` | Canonical/OG URLs assume `https://armureppf.com`. |
 
-### Client confirmations (`confirm` in `src/data/films.ts`)
+### Client confirmations (`confirm` in `src/data/films.ts` and `src/data/installers.ts`)
 
 - **Ultimate:** what makes Ultimate a higher tier than Ultra Plus? Add one line to the tagline or points once the client explains.
 - **Platinum:** lifetime warranty terms and link.
 - **Gloss Black:** the warranty coverage list was cut off in the spec sheet; confirm it matches the other films (Yellowing, Staining, Cracking, Blistering, Delaminating).
 - **Window Film:** warranty term. The spec sheet only says it is guaranteed against fading or colour change, so the site shows "Fade and colour-change guarantee".
+- **Hyundai Blue Islamabad / Auto Aesthetics:** both listed at 782/73 Golra Road, H-13, Islamabad; check both are correct.
+- **GWM Creek / LifeStyle Performance:** both listed at Deh Dih Tapo, 245/1 Ibrahim Hyderi Road, Korangi Creek, Karachi; check both are correct.
+- **All installers:** Facebook and Instagram URLs.
 
 ---
 

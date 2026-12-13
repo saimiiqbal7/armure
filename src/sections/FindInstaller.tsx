@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react'
-import installers from '../data/installers.json'
+import { installers, cityById } from '../data/installers'
 import { SectionHeading } from '../components/SectionHeading'
 import { PhoneIcon, PinIcon, SearchIcon } from '../components/Icons'
-
-export type Installer = (typeof installers)[number]
 
 export function FindInstaller() {
   const [query, setQuery] = useState('')
@@ -12,7 +10,7 @@ export function FindInstaller() {
     const q = query.trim().toLowerCase()
     if (!q) return installers
     return installers.filter((i) =>
-      [i.name, i.city, i.state, i.address, ...i.films].some((v) => v.toLowerCase().includes(q)),
+      [i.name, cityById(i.city).name, i.address].some((v) => v.toLowerCase().includes(q)),
     )
   }, [query])
 
@@ -53,9 +51,9 @@ export function FindInstaller() {
             <li key={i.id} className="card flex flex-col p-6" data-reveal>
               <div className="flex items-start justify-between gap-3">
                 <h3 className="font-display text-lg uppercase">{i.name}</h3>
-                {i.certified && (
+                {i.type === 'dealership' && (
                   <span className="shrink-0 bg-mustard/15 px-2.5 py-0.5 text-xs font-semibold text-mustard">
-                    Certified
+                    Dealership
                   </span>
                 )}
               </div>
@@ -63,13 +61,9 @@ export function FindInstaller() {
                 <PinIcon className="mt-0.5 h-4 w-4 shrink-0" />
                 {i.address}
               </p>
-              <p className="mt-2 text-sm text-steel">Films: {i.films.join(', ')}</p>
               <div className="mt-auto flex flex-wrap gap-2 pt-5">
-                <a href={`tel:${i.phone.replace(/[^\d+]/g, '')}`} className="btn btn-ghost !min-h-10 !px-4 text-sm">
-                  <PhoneIcon className="h-4 w-4" /> Call
-                </a>
-                <a href={i.website} className="btn btn-ghost !min-h-10 !px-4 text-sm" target="_blank" rel="noopener noreferrer">
-                  Website
+                <a href={`tel:${i.phones[0].replace(/-/g, '')}`} className="btn btn-ghost !min-h-10 !px-4 text-sm">
+                  <PhoneIcon className="h-4 w-4" /> Call {i.phones[0]}
                 </a>
               </div>
             </li>
