@@ -26,7 +26,7 @@ Node 20 or newer.
 |---|---|---|
 | **Logo** | `public/ArmureLogo.webp` (master, transparent) | Already the real logo. If it changes, replace the file and run `npm run logo` (regenerates `public/brand/logo.webp`, favicon, apple-touch icon), then `npm run posters` for the OG image. |
 | **Partner logos** | `src/sections/Partners.tsx` | Drop monochrome SVGs in `public/partners/` and set `logo: '/partners/basf.svg'` per entry. Entries without a logo show the name as text. |
-| **TPU pellets image** | `src/sections/Partners.tsx` | Set `src` on the `ImageSlot` (e.g. `/partners/tpu-pellets.webp`). |
+| **TPU pellets photo (optional)** | `src/sections/Partners.tsx` → `PELLETS_PHOTO` | A drawn pellet field (`components/PelletField.tsx`) shows until a photo is set, e.g. `'/partners/tpu-pellets.webp'`. |
 | **Product images (optional)** | `src/data/films.ts` → `image` | Each product row's visual is the 3D car. To add an install photo to a row's text card, put it in `public/products/` and set e.g. `image: '/products/ultra.webp'`. **Use real installs, not stock supercar photos.** |
 | **Client confirmations** | `src/data/films.ts` → `confirm` | Listed below. All spec values are filled in from the spec sheets; nothing shows "TBC". |
 | **"View more" links** | `src/data/films.ts` → `moreHref` | Currently open the compare view above the product rows (`#compare`). Point them at product pages or PDFs when they exist. |
