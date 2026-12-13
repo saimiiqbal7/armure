@@ -21,6 +21,8 @@ export const frames = {
   t: 0,
   /** Set by PageFx each frame: true while its lights/finish are still easing. */
   fxBusy: false,
+  /** Set by the product scenes (layer X-ray, window film) each frame: true while they are still easing. */
+  productBusy: false,
   /** Called once when the scene stops asking for frames (HeroCanvas uses it to reset the FPS monitor). */
   onIdle: null as (() => void) | null,
 

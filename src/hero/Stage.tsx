@@ -50,6 +50,11 @@ export function Stage() {
 
   useEffect(() => startDirector(veil.current), [])
 
+  // Lets the page swap its static fallbacks (e.g. the product layer diagrams) for the live 3D versions.
+  useEffect(() => {
+    document.documentElement.dataset.stage = mode === 'live' && !failed ? 'live' : mode === 'static' || failed ? 'static' : 'pending'
+  }, [mode, failed])
+
   const live = mode === 'live'
 
   return (

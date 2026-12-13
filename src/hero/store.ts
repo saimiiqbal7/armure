@@ -42,4 +42,11 @@ export type SceneName = 'hero' | 'podcast' | 'about' | 'partners' | 'products' |
 export type { Finish }
 
 /** Written by the DOM director on scroll, read by the 3D scene each frame. */
-export const page: { scene: SceneName; p: number; finish: Finish } = { scene: 'hero', p: 0, finish: 'gloss' }
+export const page: {
+  scene: SceneName
+  p: number
+  finish: Finish
+  /** product row under the middle of the screen (data-product), and how far through it the reader is */
+  product: string | null
+  productP: number
+} = { scene: 'hero', p: 0, finish: 'gloss', product: null, productP: 0 }

@@ -22,11 +22,19 @@ export function startDirector(veil: HTMLElement | null) {
       }
     }
     let finish: Finish = 'gloss'
-    for (const el of document.querySelectorAll<HTMLElement>('[data-finish]')) {
+    let product: string | null = null
+    let productP = 0
+    for (const el of document.querySelectorAll<HTMLElement>('[data-product]')) {
       const r = el.getBoundingClientRect()
-      if (r.top <= mid && r.bottom > mid) finish = el.dataset.finish as Finish
+      if (r.top <= mid && r.bottom > mid) {
+        finish = (el.dataset.finish as Finish) ?? 'gloss'
+        product = el.dataset.product ?? null
+        productP = Math.min(1, Math.max(0, (mid - r.top) / r.height))
+      }
     }
     page.finish = finish
+    page.product = product
+    page.productP = productP
     frames.kick()
   }
   const onScroll = () => {

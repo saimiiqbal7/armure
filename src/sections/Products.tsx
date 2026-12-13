@@ -1,4 +1,5 @@
-import { films, thicknessText, warrantyText, type Film, type PpfFilm, type WindowFilm } from '../data/films'
+import { useState } from 'react'
+import { films, thicknessText, warrantyText, LAYER_NAMES, type Film, type PpfFilm, type PpfLayerKey, type WindowFilm } from '../data/films'
 import { ArrowIcon } from '../components/Icons'
 
 const FINISH_LABEL: Record<PpfFilm['finish'], string> = { gloss: 'Gloss', black: 'Gloss black', matte: 'Satin matte', tint: 'Tint' }
@@ -30,7 +31,57 @@ function windowSpecs(f: WindowFilm): [string, string][] {
   ]
 }
 
+/** Pixels per micron in the static diagram: one scale for every film, so they compare. */
+const DIAGRAM_PX_PER_UM = 0.42
+const DIAGRAM_ORDER: PpfLayerKey[] = ['topcoat', 'tpu', 'adhesive', 'liner']
+const DIAGRAM_FILL: Record<PpfLayerKey, string> = {
+  topcoat: 'rgb(190 216 255 / .55)',
+  tpu: 'rgb(170 200 245 / .32)',
+  adhesive: 'rgb(238 242 247 / .5)',
+  liner: '#e9e3d4',
+}
+
+/**
+ * Static layer diagram, for reduced motion, low-end devices and no WebGL (the 3D X-ray replaces it when live:
+ * html[data-stage='live'] hides it). Thicknesses to scale with each other across films.
+ */
+function LayerDiagram({ film }: { film: PpfFilm }) {
+  const gap = 6
+  const pad = 10
+  let y = pad
+  let labelY = -Infinity
+  const rows = DIAGRAM_ORDER.map((k) => {
+    const h = Math.max(3, film.layers[k] * DIAGRAM_PX_PER_UM)
+    // labels sit beside their layer, but never closer than 18px to the one above
+    labelY = Math.max(y + h / 2, labelY + 18)
+    const r = { k, y, h, ly: labelY }
+    y += h + gap
+    return r
+  })
+  const H = Math.max(y - gap, labelY + 8) + pad
+  return (
+    <figure className="layer-diagram mt-6">
+      <svg viewBox={`0 0 340 ${H}`} width="100%" role="img" aria-label={`${film.name} layers: ${DIAGRAM_ORDER.map((k) => `${LAYER_NAMES[k]} ${film.layers[k]} µm`).join(', ')}`}>
+        {rows.map(({ k, y, h, ly }) => (
+          <g key={k}>
+            <rect x="0" y={y} width="170" height={h} fill={DIAGRAM_FILL[k]} stroke="rgb(207 226 255 / .7)" strokeWidth="1" />
+            <text x="184" y={ly} dominantBaseline="middle" fontSize="12" fill="#ece7dc" letterSpacing="1">
+              {LAYER_NAMES[k].toUpperCase()}
+              <tspan fill="#f2c14e" dx="8">
+                {film.layers[k]} µm
+              </tspan>
+            </text>
+          </g>
+        ))}
+      </svg>
+      <figcaption className="mt-2 text-xs text-steel">Layers magnified, to scale with each other. The liner is removed at install.</figcaption>
+    </figure>
+  )
+}
+
 function ProductRow({ film }: { film: Film }) {
+  // portrait screens collapse the spec list so the 3D stays visible above the card (desktop always shows it)
+  const [specsOpen, setSpecsOpen] = useState(false)
   return (
     <article
       id={`product-${film.id}`}
@@ -55,14 +106,26 @@ function ProductRow({ film }: { film: Film }) {
               </li>
             ))}
           </ul>
-          <dl className="mt-6 grid gap-x-6 gap-y-2 border-t border-bone/12 pt-5 text-sm sm:grid-cols-[auto_1fr]">
-            {specs(film).map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-steel">{k}</dt>
-                <dd className="text-bone/90">{v}</dd>
-              </div>
-            ))}
-          </dl>
+          {film.category === 'ppf' && <LayerDiagram film={film} />}
+          <div className="product-specs" data-open={specsOpen}>
+            <button
+              type="button"
+              className="product-specs__toggle"
+              aria-expanded={specsOpen}
+              aria-controls={`specs-${film.id}`}
+              onClick={() => setSpecsOpen((o) => !o)}
+            >
+              {specsOpen ? 'Hide specs' : 'Show specs'}
+            </button>
+            <dl id={`specs-${film.id}`} className="mt-6 grid gap-x-6 gap-y-2 border-t border-bone/12 pt-5 text-sm sm:grid-cols-[auto_1fr]">
+              {specs(film).map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-steel">{k}</dt>
+                  <dd className="text-bone/90">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
           <a href={film.moreHref} className="mt-6 inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.06em] hover:text-mustard">
             View more <ArrowIcon className="h-4 w-4" />
           </a>

@@ -6,7 +6,7 @@ import type { SceneName } from './store'
  * PI/2 = head-on), polar angle from vertical, distance, and the look-at point.
  * The hero uses scroll keyframes; each later page scene has its own view. HeroScene eases between them.
  */
-export type View = { az: number; pol: number; dist: number; lx: number; ly: number }
+export type View = { az: number; pol: number; dist: number; lx: number; ly: number; lz: number }
 
 type Key = [u: number, az: number, pol: number, dist: number, distPortrait: number, lookY: number, lookX: number]
 
@@ -53,6 +53,7 @@ export function heroView(u: number, aspect: number, out: View) {
   out.dist = (aspect < 1 ? v(4) : v(3)) * room
   out.lx = v(6) + install * (aspect < 1 ? 1.1 : 0.7)
   out.ly = v(5)
+  out.lz = 0
   return out
 }
 
@@ -62,6 +63,7 @@ export function heroView(u: number, aspect: number, out: View) {
  */
 export function sceneView(scene: SceneName, p: number, aspect: number, out: View) {
   const portrait = aspect < 1 ? 1.3 : 1
+  out.lz = 0
   const set = (az: number, pol: number, dist: number, ly = 0.6, lx = 0) => {
     out.az = az
     out.pol = pol
@@ -78,9 +80,9 @@ export function sceneView(scene: SceneName, p: number, aspect: number, out: View
     case 'about': // showroom light sweep along the flank
       return set(1.9 + p * 0.7, 1.32, 8.2)
     case 'partners': // resting, slow drift
-      return rest(2.6, 3.7)
-    case 'products': // close orbit while the finish changes
-      return set(3.7 + p * 2.3, 1.3, 7.6)
+      return rest(2.6, 3.0)
+    case 'products': // finder and compare view (product rows have their own views: productView)
+      return rest(2.85, 3.25)
     case 'warranty': // resting, slow drift
       return rest(6.0, 7.15)
     case 'installers': // low, ahead of the car as it drives at us
@@ -108,8 +110,38 @@ export function introView(carX: number, aspect: number, out: View) {
   out.dist = aspect < 1 ? 10.5 : 8.6
   out.lx = carX
   out.ly = 0.62
+  out.lz = 0
   return out
 }
+
+/**
+ * Product rows (Products section). Front-left three-quarter close-up of the bonnet's front edge for the
+ * paint protection films (layer X-ray), and the left side glass for the window film. `anchor` comes from
+ * the car (HeroScene). Azimuths sit next to the Partners/Products resting views, so the camera swing is small.
+ */
+export function productView(kind: 'ppf' | 'window', anchor: THREE.Vector3, p: number, aspect: number, out: View) {
+  const portrait = aspect < 1
+  if (kind === 'ppf') {
+    out.az = 2.2 + (p - 0.5) * 0.18
+    out.pol = 1.08
+    out.dist = portrait ? 2.35 : 2.1
+    out.lx = anchor.x - 0.05
+    out.ly = anchor.y + 0.12
+    out.lz = anchor.z
+  } else {
+    out.az = Math.PI + 0.25 + (p - 0.5) * 0.15
+    out.pol = 1.36
+    out.dist = portrait ? 4.6 : 3.6
+    out.lx = anchor.x
+    out.ly = anchor.y
+    out.lz = anchor.z
+  }
+  return out
+}
+
+/** Lens shift for the product rows: subject to the right of the text card (top half on portrait screens). */
+/** (portrait: also nudged left so the labels on the stack's right fit) */
+export const productShift = (aspect: number) => (aspect >= 1 ? { x: -0.17, y: 0 } : { x: 0.16, y: 0.06 })
 
 /** 1 while the pinned act 1 text is up (it fades at u 0.72..0.88, see ACT1_OUT), easing to 0 by u 0.92. */
 const act1Text = (u: number) => 1 - THREE.MathUtils.smoothstep(u, 0.7, 0.92)
@@ -131,7 +163,7 @@ export function lensShift(u: number, aspect: number) {
 const _t = new THREE.Vector3()
 
 export function applyView(v: View, cam: THREE.PerspectiveCamera) {
-  _t.set(v.lx, v.ly, 0)
+  _t.set(v.lx, v.ly, v.lz)
   cam.position
     .set(Math.sin(v.pol) * Math.sin(v.az), Math.cos(v.pol), Math.sin(v.pol) * Math.cos(v.az))
     .multiplyScalar(v.dist)

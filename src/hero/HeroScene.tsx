@@ -8,7 +8,9 @@ import { createFilmMaterial, MAXH } from './filmMaterial'
 import { DRIVE, INSTALL, SCREENS, STORM_HITS, STORM_SECONDS, clamp01, driveX, easeInOut, phase, smooth } from './stages'
 import { heroStore, page, scrollStory } from './store'
 import { FilmRoll } from './FilmRoll'
-import { applyView, heroView, introView, introWeight, lensShift, sceneView, type View } from './camera'
+import { applyView, heroView, introView, introWeight, lensShift, productShift, productView, sceneView, type View } from './camera'
+import { filmById } from '../data/films'
+import { LayerXRay } from './LayerXRay'
 import { PageFx, roadTravel, weights } from './PageFx'
 import { rollWheels, splitWheels } from './wheels'
 import { ambientFactor, frames } from './frames'
@@ -80,7 +82,7 @@ const _p = new THREE.Vector3()
 const _s = new THREE.Vector3()
 const _z = new THREE.Vector3(0, 0, 1)
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
-const _intro: View = { az: 0, pol: 0, dist: 0, lx: 0, ly: 0 }
+const _intro: View = { az: 0, pol: 0, dist: 0, lx: 0, ly: 0, lz: 0 }
 
 /**
  * Scroll-driven port of reference/index.html: studio, car + film, rocks, dust and chips.
@@ -223,6 +225,29 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     // the four wheels, split out of the tyre and hubcap meshes so they can roll (screen 1 drive, installers)
     const wheels = splitWheels(car)
 
+    // anchors for the product rows: the bonnet's front-left edge (layer X-ray) and the left side glass (window film)
+    const bonnet = { p: new THREE.Vector3(box.max.x - 0.62, box.max.y * 0.62, -0.34), n: new THREE.Vector3(0, 1, 0) }
+    {
+      const rc = new THREE.Raycaster(new THREE.Vector3(box.max.x - 0.62, box.max.y + 2, -0.34), new THREE.Vector3(0, -1, 0))
+      const h = rc.intersectObjects(paintMeshes, false)[0]
+      if (h?.face) {
+        bonnet.p.copy(h.point)
+        bonnet.n.copy(h.face.normal).transformDirection(h.object.matrixWorld)
+        if (bonnet.n.y < 0) bonnet.n.negate()
+      }
+    }
+    const sideGlass = new THREE.Vector3(-0.25, box.max.y * 0.8, box.min.z * 0.9)
+    {
+      const glassMeshes: THREE.Object3D[] = []
+      root.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (m.isMesh && glass.includes(m.material as THREE.MeshPhysicalMaterial)) glassMeshes.push(m)
+      })
+      const rc = new THREE.Raycaster(new THREE.Vector3(-0.25, box.max.y * 0.8, box.min.z - 2), new THREE.Vector3(0, 0, 1))
+      const h = rc.intersectObjects(glassMeshes, false)[0]
+      if (h) sideGlass.copy(h.point)
+    }
+
     // impact targets: front-facing paint seen from ahead
     const ray = new THREE.Raycaster()
     for (let i = 0; i < 600 && targets.length < 70; i++) {
@@ -235,7 +260,7 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
         if (n.x > -0.1 && n.y > -0.2) targets.push({ p: h.point.clone(), n })
       }
     }
-    return { car, filmMat, hitArr, films, paintMeshes, targets, box, paint, glass, wheels }
+    return { car, filmMat, hitArr, films, paintMeshes, targets, box, paint, glass, wheels, bonnet, sideGlass }
   }, [gltf, isTouch])
 
 
@@ -314,7 +339,8 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
   const keyLight = useRef<THREE.DirectionalLight>(null)
   const idle = useRef(false)
   const view = useRef<View | null>(null)
-  const want = useRef<View>({ az: 0, pol: 0, dist: 0, lx: 0, ly: 0 })
+  const lens = useRef({ x: 0, y: 0 })
+  const want = useRef<View>({ az: 0, pol: 0, dist: 0, lx: 0, ly: 0, lz: 0 })
   const last = SCREENS.length
 
   useFrame((state, delta) => {
@@ -429,15 +455,21 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
       const k = introWeight(u)
       if (k > 0) {
         introView(carX, aspect, _intro)
-        for (const key of ['az', 'pol', 'dist', 'lx', 'ly'] as const) want.current[key] += (_intro[key] - want.current[key]) * k
+        for (const key of ['az', 'pol', 'dist', 'lx', 'ly', 'lz'] as const) want.current[key] += (_intro[key] - want.current[key]) * k
       }
     }
-    else sceneView(page.scene, page.p, aspect, want.current)
+    else {
+      // product rows: a close view of the bonnet edge (film layers) or the side glass (window film)
+      const film = page.scene === 'products' && page.product ? filmById(page.product) : undefined
+      if (film?.category === 'ppf') productView('ppf', rig.bonnet.p, page.productP, aspect, want.current)
+      else if (film?.category === 'window') productView('window', rig.sideGlass, page.productP, aspect, want.current)
+      else sceneView(page.scene, page.p, aspect, want.current)
+    }
     if (!view.current) view.current = { ...want.current }
     const V = view.current
     const kc = capture || reduced ? 1 : 1 - Math.exp(-dt * (hero && weights.hero > 0.97 ? 12 : 2.2))
     let camMoving = false
-    for (const key of ['az', 'pol', 'dist', 'lx', 'ly'] as const) {
+    for (const key of ['az', 'pol', 'dist', 'lx', 'ly', 'lz'] as const) {
       const d = want.current[key] - V[key]
       // 5e-4 rad is ~4 mm at the camera's distance: invisible, and lets the frameloop settle sooner
       if (Math.abs(d) > 5e-4) camMoving = true
@@ -445,8 +477,17 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
     }
     const cam = state.camera as THREE.PerspectiveCamera
     applyView(V, cam)
-    // lens shift so the car clears the hero text (none after the hero)
-    const shift = hero || capture ? lensShift(u, aspect) : { x: 0, y: 0 }
+    // lens shift so the subject clears the text: the hero's pinned text, then the product cards
+    const inProduct = !hero && page.scene === 'products' && page.product !== null
+    const shiftWant = hero || capture ? lensShift(u, aspect) : inProduct ? productShift(aspect) : { x: 0, y: 0 }
+    const L = lens.current
+    const kl = hero || capture ? 1 : 1 - Math.exp(-dt * 2.4)
+    for (const a of ['x', 'y'] as const) {
+      const d = shiftWant[a] - L[a]
+      if (Math.abs(d) > 5e-4) camMoving = true
+      L[a] = Math.abs(d) > 5e-4 ? L[a] + d * kl : shiftWant[a]
+    }
+    const shift = L
     // (setViewOffset also sets the camera's aspect from fullWidth/fullHeight, so pass the real canvas size)
     if (shift.x || shift.y) cam.setViewOffset(size.width, size.height, shift.x * size.width, shift.y * size.height, size.width, size.height)
     else if (cam.view?.enabled) {
@@ -458,7 +499,7 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
 
     // demand rendering: ask for another frame only while something is still moving
     if (capture) return
-    const busy = amb > 0 || camMoving || S.u !== target || frames.fxBusy || storm.dMat.opacity !== dustTarget
+    const busy = amb > 0 || camMoving || S.u !== target || frames.fxBusy || frames.productBusy || storm.dMat.opacity !== dustTarget
     if (busy) {
       idle.current = false
       state.invalidate()
@@ -494,6 +535,9 @@ export function HeroScene({ reduced, capture, parked, isTouch = false }: Props) 
       <primitive object={storm.world} />
       {!capture && (
         <PageFx car={rig.car} paint={rig.paint} glass={rig.glass} box={rig.box} reduced={reduced} isTouch={isTouch} />
+      )}
+      {!capture && (
+        <LayerXRay anchor={rig.bonnet} reduced={reduced} />
       )}
     </>
   )
