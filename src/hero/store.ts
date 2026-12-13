@@ -1,20 +1,12 @@
 import { useSyncExternalStore } from 'react'
 
-/** Shared state between the 3D loop (writes) and the DOM overlay (reads). */
+/** Shared state between the 3D scene (writes) and the DOM (reads). */
 export type HeroSnapshot = {
-  /** current chapter index (see CHAPTERS) */
-  chapter: number
-  hits: number
-  chips: number
-  /** chips left by act 1, quoted in the result line */
-  chipsWithout: number
   ready: boolean
   failed: boolean
-  /** idle: waiting for the play button · playing: story running · done: holding the result */
-  playback: 'idle' | 'playing' | 'done'
 }
 
-let snap: HeroSnapshot = { chapter: 0, hits: 0, chips: 0, chipsWithout: 0, ready: false, failed: false, playback: 'idle' }
+let snap: HeroSnapshot = { ready: false, failed: false }
 const listeners = new Set<() => void>()
 
 export const heroStore = {
@@ -35,19 +27,18 @@ export const heroStore = {
   },
 }
 
-/**
- * Story progress bar segments, written every frame without React re-renders.
- * The overlay registers its element; the loop sets one CSS variable per chapter (0–1).
- */
-export const progressBar: { el: HTMLElement | null } = { el: null }
-
 export const useHero = () => useSyncExternalStore(heroStore.subscribe, heroStore.get, heroStore.get)
 
-/** Story clock for components inside the canvas (written by the main loop each frame). */
-export const storyClock = { t: 0, chapter: 0, animate: true }
+/**
+ * Scroll story position, 0..SCREENS.length.
+ * `target` is written by the DOM on scroll; the scene eases `u` towards it every frame.
+ */
+export const scrollStory = { target: 0, u: 0 }
 
-/** Layer-label overlay rows (DOM, outside the canvas), positioned by the 3D detail each frame. */
-export const layerOverlay: { rows: (HTMLElement | null)[]; root: HTMLElement | null } = { rows: [], root: null }
+/** Page scenes after the hero (see Stage.tsx / director.ts). Each section sets one with data-scene. */
+export type SceneName = 'hero' | 'podcast' | 'about' | 'partners' | 'products' | 'warranty' | 'installers' | 'band' | 'contact'
+/** Car finish while a product row is centred (Products section). */
+export type Finish = 'gloss' | 'high-gloss' | 'black' | 'matte' | 'tint'
 
-/** Play button (DOM). While idle, the 3D loop pins it to the car's on-screen centre. */
-export const playAnchor: { el: HTMLElement | null } = { el: null }
+/** Written by the DOM director on scroll, read by the 3D scene each frame. */
+export const page: { scene: SceneName; p: number; finish: Finish } = { scene: 'hero', p: 0, finish: 'gloss' }

@@ -1,5 +1,5 @@
 /**
- * Renders the hero's result state (car + film, no motion) to static images:
+ * Renders the hero's opening frame (bare car, no motion) to static images:
  *   public/hero/poster.webp          1600×900  (desktop poster under the canvas, no-WebGL fallback)
  *   public/hero/poster-mobile.webp   720×1280  (portrait screens)
  *   public/og-image.jpg              1200×630  (social share, with logo + tagline)

@@ -1,206 +1,111 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef } from 'react'
 import { site } from '../config/site'
-import { hasWebGL, isMobileViewport, onFirstInteraction, prefersReducedMotion } from '../lib/device'
-import { CHAPTERS, RESULT_CHAPTER } from './stages'
-import { heroStore, layerOverlay, playAnchor, progressBar, useHero } from './store'
-import { LAYERS } from './layers'
-import { HeroCaption } from './HeroCaption'
+import { prefersReducedMotion } from '../lib/device'
+import { SCREENS, SCREEN_VH } from './stages'
+import { scrollStory } from './store'
 
-const HeroCanvas = lazy(() => import('./HeroCanvas'))
-
-type Mode = 'pending' | 'live' | 'static'
-
-/** Catches a failed model download (useGLTF throws) and shows the prototype's message. */
-class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  componentDidCatch() {
-    heroStore.set({ failed: true })
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
+/**
+ * Where each text panel sits in the scroll (story position u at which it rests at REST).
+ * Panel 1 is on screen from the first paint; the others arrive as their effect starts.
+ */
+const PANEL_AT = [0, 1.2, 2.55]
+/** Resting height of a panel's top edge (fraction of the viewport): below the car. */
+const REST = 0.68
+/** Panels drift at 0.75x the page; the outlined numerals behind them move faster. */
+const PANEL_SPEED = 0.75
+const NUM_EXTRA = 0.55
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null)
-  const [mode, setModeState] = useState<Mode>('pending')
-  const [mount, setMount] = useState(false)
-  const [active, setActive] = useState(true)
-  const [reduced, setReduced] = useState(false)
-  const [mobile, setMobile] = useState(false)
-  const { chapter, chipsWithout, ready, failed, playback } = useHero()
-
+  const panels = useRef<(HTMLDivElement | null)[]>([])
+  const nums = useRef<(HTMLSpanElement | null)[]>([])
+  const cue = useRef<HTMLDivElement>(null)
+  // Scroll → story position (read by the 3D scene) and the panels' parallax.
   useEffect(() => {
-    setMobile(isMobileViewport())
-    setReduced(prefersReducedMotion())
-    if (!hasWebGL()) {
-      setModeState('static')
-      return
+    const still = prefersReducedMotion()
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const el = ref.current
+      if (!el) return
+      const vh = window.innerHeight
+      const rect = el.getBoundingClientRect()
+      const unit = (rect.height - vh) / SCREENS.length // one screen of scrolling, in px
+      const u = Math.min(SCREENS.length, Math.max(0, -rect.top / unit))
+      scrollStory.target = u
+      if (cue.current) cue.current.style.opacity = String(Math.max(0, 1 - u * 6))
+      panels.current.forEach((p, k) => {
+        if (!p) return
+        // natural position of the panel's top edge (fraction of the viewport), then slowed around REST
+        const y = (rect.top + p.offsetTop) / vh
+        const shift = still ? 0 : (REST - y) * (1 - PANEL_SPEED)
+        const shown = y + shift
+        p.style.transform = `translate3d(0, ${(shift * vh).toFixed(1)}px, 0)`
+        // fade in from the bottom edge; fade out before the text climbs over the car
+        const o = Math.min(1, Math.max(0, (1.02 - shown) / 0.14)) * Math.min(1, Math.max(0, (shown - 0.53) / 0.12))
+        p.style.opacity = o.toFixed(3)
+        const n = nums.current[k]
+        if (n && !still) n.style.transform = `translate3d(0, ${((y - REST) * NUM_EXTRA * vh).toFixed(1)}px, 0)`
+      })
     }
-    setModeState('live')
-    // Load the 3D chunk + model after first paint: on first interaction, or shortly after load.
-    onFirstInteraction(() => setMount(true), 2500)
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      cancelAnimationFrame(raf)
+    }
   }, [])
-
-  // Pause rendering while the hero is offscreen.
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting))
-    io.observe(el)
-    return () => io.disconnect()
-  }, [])
-
-  const live = mode === 'live'
-  // No WebGL: poster + result caption only.
-  const current = CHAPTERS[mode === 'static' ? RESULT_CHAPTER : chapter]
-  const showLoading = live && mount && !ready && !failed && playback !== 'idle'
-  // Reduced motion holds the result frame: no play button. No WebGL: same.
-  const story = mode !== 'static' && !reduced
-  const idle = story && playback === 'idle'
-
-  const play = () => {
-    setMount(true)
-    heroStore.set({ playback: 'playing' })
-  }
 
   return (
-    <section id="home" ref={ref} className="hero" aria-labelledby="hero-title" data-chapter={chapter} data-playback={story ? playback : 'static'}>
-      <picture>
-        <source media="(max-aspect-ratio: 4/5)" srcSet="/hero/poster-mobile.webp" />
-        <img
-          src="/hero/poster.webp"
-          alt="Blue Mercedes-Benz 300 SL in a dark studio, protected by Armure film"
-          className="hero-poster"
-          width={1600}
-          height={900}
-          fetchPriority="high"
-          data-hidden={live && ready}
-        />
-      </picture>
+    <section id="home" ref={ref} className="hero" aria-labelledby="hero-title" data-scene="hero" data-veil="0" style={{ ['--screens' as string]: SCREENS.length }}>
+      {/* Page heading for search engines and screen readers; not shown visually. */}
+      <h1 id="hero-title" className="sr-only">
+        {`${site.name}: ${site.tagline}`}
+      </h1>
 
-      {live && mount && (
-        <div className="hero-canvas" data-ready={ready}>
-          <LoadBoundary>
-            <Suspense fallback={null}>
-              <HeroCanvas active={active} isMobile={mobile} reduced={reduced} />
-            </Suspense>
-          </LoadBoundary>
-        </div>
-      )}
-
-      {/* Labels for the "Engineered in layers" chapter, positioned each frame by LayerDetail */}
-      <div
-        className="layer-labels"
-        aria-hidden="true"
-        ref={(el) => {
-          layerOverlay.root = el
-        }}
-      >
-        {LAYERS.map((l, i) => (
-          <div
-            key={l.id}
-            className="layer-label"
-            data-kind={l.kind}
-            ref={(el) => {
-              layerOverlay.rows[i] = el
-            }}
-          >
-            <span className="layer-label__line" />
-            <span className="layer-label__text">{l.label}</span>
-          </div>
-        ))}
+      <div className="hero-cue" ref={cue} aria-hidden="true">
+        Scroll
       </div>
 
-      {/* Play button sits on the car; HeroScene moves it to the car's projected centre each frame */}
-      {idle && (
-        <button
-          type="button"
-          className="hero-play"
-          onClick={play}
-          ref={(el) => {
-            playAnchor.el = el
-          }}
-        >
-          <span className="hero-play__disc" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="30" height="30">
-              <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="hero-play__label">Play the story</span>
-        </button>
-      )}
-
-      {showLoading && <div className="hero-loading">Loading car</div>}
-      {failed && <div className="hero-loading">The car model did not load. Reload the page to try again.</div>}
-
-      <div className="hero-ui">
-        <div className="hero-top">
-          {/* Page heading for search engines and screen readers; not shown visually. */}
-          <h1 id="hero-title" className="sr-only">
-            {`${site.name}: ${site.tagline}`}
-          </h1>
-        </div>
-
-        <div className="hero-bottom">
-          {idle ? (
-            <div className="hero-intro">
-              <p className="cap-step">
-                <span className="cap-rule" aria-hidden="true" />
-                <span>Armure paint protection film</span>
-                <span className="cap-rule cap-rule--end" aria-hidden="true" />
-              </p>
-              <p className="hero-intro__head" aria-hidden="true">
-                {site.tagline}
-              </p>
-            </div>
-          ) : (
-            <HeroCaption
-              key={story ? 'story' : 'static'}
-              chapter={mode === 'static' ? RESULT_CHAPTER : chapter}
-              chipsWithout={chipsWithout}
-              intro={story}
-            />
-          )}
-          {story && playback === 'done' && (
-            <div className="hero-end">
-              <button type="button" className="hero-replay" onClick={play}>
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                  <path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" fill="currentColor" />
-                </svg>
-                Replay
-              </button>
-              <a href="#podcast" className="hero-replay hero-next">
-                Explore Armure
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                  <path d="M11 4h2v12.2l5.3-5.3 1.4 1.4L12 20l-7.7-7.7 1.4-1.4 5.3 5.3z" fill="currentColor" />
-                </svg>
-              </a>
-            </div>
-          )}
-          {live && !idle && (
-            // Story progress: two acts, three chapters each. Decorative; the captions carry the content.
-            <div className="story" aria-hidden="true">
-              <div className="story-acts">
-                <span data-on={current.act === 1}>Without Armure PPF</span>
-                <span data-on={current.act === 2}>With Armure PPF</span>
-              </div>
-              <div
-                className="story-bar"
+      {/* One text panel per screen; they scroll over the fixed 3D stage (Stage.tsx). */}
+      <div className="hero-panels">
+        {SCREENS.map((s, k) => (
+          <div
+            key={s.step}
+            className="hero-panel"
+            style={{ ['--top' as string]: PANEL_AT[k] * SCREEN_VH + REST * 100 }}
+            ref={(el) => {
+              panels.current[k] = el
+            }}
+          >
+            <div className="hero-panel__inner">
+              <span
+                className="hero-num"
+                aria-hidden="true"
                 ref={(el) => {
-                  progressBar.el = el
+                  nums.current[k] = el
                 }}
               >
-                {CHAPTERS.map((c, i) => (
-                  <span key={c.step} className="story-seg" data-act={c.act} style={{ ['--i' as string]: `var(--p${i}, 0)` }} />
+                {String(k + 1).padStart(2, '0')}
+              </span>
+              <p className="hero-step">{s.step}</p>
+              <p className="hero-head">
+                {s.head.split(' ').map((w, i, all) => (
+                  <span key={i} data-accent={i === s.accent ? s.tone : undefined}>
+                    {w}
+                    {i < all.length - 1 ? ' ' : ''}
+                  </span>
                 ))}
-              </div>
+              </p>
+              <p className="hero-sub">{s.sub}</p>
             </div>
-          )}
-        </div>
+          </div>
+        ))}
       </div>
     </section>
   )

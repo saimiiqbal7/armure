@@ -17,7 +17,7 @@ export function FindInstaller() {
   }, [query])
 
   return (
-    <section id="installers" aria-labelledby="installers-heading" className="section bg-night">
+    <section id="installers" aria-labelledby="installers-heading" className="section" data-scene="installers" data-veil="0.6">
       <div className="container-x">
         <SectionHeading
           id="installers-heading"

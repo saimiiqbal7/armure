@@ -41,7 +41,7 @@ export function Contact() {
   }
 
   return (
-    <section id="contact" aria-labelledby="contact-heading" className="section bg-navy">
+    <section id="contact" aria-labelledby="contact-heading" className="section" data-scene="contact" data-veil="0.6">
       <div className="container-x">
         <div className="flex items-center gap-5 md:gap-8" data-reveal>
           <span className="h-px flex-1 bg-bone/20" aria-hidden="true" />

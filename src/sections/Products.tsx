@@ -1,8 +1,19 @@
 import { films, type Film } from '../data/films'
 import { ImageSlot } from '../components/ImageSlot'
 import { ArrowIcon } from '../components/Icons'
+import type { Finish } from '../hero/store'
 
 const tbc = (v: string | null) => v ?? 'TBC'
+
+/** The 3D car's finish while each product row is centred (see HeroScene). Platinum's finish is TBC, so it stays gloss. */
+const FINISH: Record<string, Finish> = {
+  ultra: 'gloss',
+  'ultra-plus': 'high-gloss',
+  ultimate: 'gloss',
+  'gloss-black': 'black',
+  matte: 'matte',
+  'window-film': 'tint',
+}
 const Val = ({ v }: { v: string | null }) => (v === null ? <span className="text-steel" title="To be confirmed">TBC</span> : <>{v}</>)
 
 function ProductRow({ film, index }: { film: Film; index: number }) {
@@ -11,7 +22,8 @@ function ProductRow({ film, index }: { film: Film; index: number }) {
     <article
       id={`product-${film.id}`}
       aria-labelledby={`product-${film.id}-title`}
-      className={`${index % 2 === 0 ? 'bg-navy' : 'bg-night'}`}
+      className="border-t border-bone/8"
+      data-finish={FINISH[film.id] ?? 'gloss'}
     >
       <div className="grid md:grid-cols-2">
         {/* Product image: real install photo, e.g. /products/ultra.webp (set `image` in data/films.ts) */}
@@ -43,8 +55,8 @@ function ProductRow({ film, index }: { film: Film; index: number }) {
 
 export function Products() {
   return (
-    <section id="products" aria-labelledby="products-heading">
-      <div className="bg-night pb-14 pt-24 md:pt-32">
+    <section id="products" aria-labelledby="products-heading" data-scene="products" data-veil="0.55">
+      <div className="pb-14 pt-24 md:pt-32">
         <div className="container-x" data-reveal>
           <p className="eyebrow">Our films</p>
           <h2 id="products-heading" className="heading mt-3">
@@ -64,7 +76,7 @@ function Compare() {
   const cols = ['Finish', 'Thickness', 'Warranty'] as const
   const val = (f: Film, c: (typeof cols)[number]) => (c === 'Finish' ? f.finish : c === 'Thickness' ? f.thickness : f.warranty)
   return (
-    <div id="compare" className="section bg-night">
+    <div id="compare" className="section bg-night/60">
       <div className="container-x">
         <h3 className="font-display text-2xl uppercase md:text-3xl" data-reveal>
           Compare films

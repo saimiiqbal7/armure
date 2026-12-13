@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, useGLTF } from '@react-three/drei'
-import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
+import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { createFilmMaterial, MAXH } from './filmMaterial'
-import { CHAPTERS, DEFAULT_CHIPS, STORY, chapterEnd, layersActive } from './stages'
-import { heroStore, playAnchor, progressBar, storyClock } from './store'
-import { CarLayers } from './CarLayers'
+import { INSTALL, SCREENS, STORM_HITS, STORM_SECONDS, clamp01, phase, smooth } from './stages'
+import { heroStore, page, scrollStory } from './store'
+import { FilmRoll } from './FilmRoll'
+import { applyView, heroView, sceneView, type View } from './camera'
+import { PageFx, weights } from './PageFx'
 
 export const CAR_URL = '/car.glb'
 
@@ -14,50 +15,56 @@ export const CAR_URL = '/car.glb'
 const PAINT_RE = /paint|main_color|carbody/i
 
 type Target = { p: THREE.Vector3; n: THREE.Vector3 }
-type Rock = {
-  m: THREE.Mesh
-  start: THREE.Vector3
-  tg: Target
-  born: number
-  dur: number
-  vel: THREE.Vector3 | null
-  spin: THREE.Vector3
-}
 
 type Props = {
-  /** prefers-reduced-motion: no auto-rotate, no storm, jump to the result. */
+  /** prefers-reduced-motion: no easing on the scroll scrub, no dust. */
   reduced: boolean
-  /** Fixed-frame render for the poster/OG script: no motion, result state. */
+  /** Fixed-frame render for the poster/OG script: the opening frame, no motion. */
   capture?: boolean
+  isMobile?: boolean
 }
 
 const rand = THREE.MathUtils.randFloat
 
-/** Chapters that swing the camera to the front 3/4 view (auto-rotate paused). */
-const FRONT_CHAPTERS = new Set([2, 4, 6])
-/** Payoff chapters ("Chipped." / "Not a mark.") also move a little closer. */
-const PAYOFF_CHAPTERS = new Set([2, 6])
-const FRONT_AZIMUTH = Math.atan2(6.5, 6.2) // the prototype's opening camera angle
-const PAYOFF_DISTANCE = 6.6 // landscape only; portrait keeps the base distance so the car stays in frame
-/** Chapters that open an act ease back to the prototype's opening distance. */
-const RESET_CHAPTERS = new Set([0, 3, 5])
-/** The layers chapter pulls back so the whole exploded stack fits. */
-const LAYERS_CHAPTER = 4
-const LAYERS_DISTANCE = 12
-/** Camera polar angle (from vertical) for the layers chapter; the opening view is ~1.36. */
-const LAYERS_POLAR = 1.02
-const BASE_POLAR = Math.atan2(Math.hypot(6.5, 6.2), 2.6 - 0.6)
-const POLAR_RESET_CHAPTERS = new Set([0, 3, 5])
-const BASE_DISTANCE = Math.hypot(6.5, 2.6 - 0.6, 6.2)
-const _off = new THREE.Vector3()
+/** Small seeded RNG so both storms (and every visit) replay the same stones. */
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+type Hit = {
+  tg: Target
+  /** impact time within the storm (virtual seconds) */
+  h: number
+  /** flight duration */
+  f: number
+  start: THREE.Vector3
+  bounce: THREE.Vector3
+  spin: THREE.Vector3
+  scale: number
+  chip: THREE.Matrix4
+}
+
+const _m = new THREE.Matrix4()
+const _q = new THREE.Quaternion()
+const _e = new THREE.Euler()
+const _p = new THREE.Vector3()
+const _s = new THREE.Vector3()
+const _z = new THREE.Vector3(0, 0, 1)
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
 
 /**
- * Port of reference/index.html: studio, car + film, rocks, dust, chips and the 21 s loop.
- * Most of it stays imperative, mirroring the prototype line by line.
+ * Scroll-driven port of reference/index.html: studio, car + film, rocks, dust and chips.
+ * Story position comes from the page scroll (scrollStory); every effect is a pure function of it,
+ * so the story plays forwards and backwards with the scrollbar.
  */
-export function HeroScene({ reduced, capture }: Props) {
+export function HeroScene({ reduced, capture, isMobile = false }: Props) {
   const { gl, scene, camera, size } = useThree()
-  const controls = useRef<OrbitControlsImpl>(null)
   const gltf = useGLTF(CAR_URL)
 
   // ---- scene basics: background, fog, studio environment -------------------
@@ -157,9 +164,13 @@ export function HeroScene({ reduced, capture }: Props) {
     filmMat.uniforms.uFront.value = box.max.x
     filmMat.uniforms.uBack.value = box.min.x
 
+    const glass: THREE.MeshPhysicalMaterial[] = []
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh) return
+      // window glass: the transmissive material named "Material" (tinted for the Window Film product)
+      const gm = mesh.material as THREE.MeshPhysicalMaterial
+      if (gm && gm.name === 'Material' && gm.isMeshPhysicalMaterial && !glass.includes(gm)) glass.push(gm)
       mesh.castShadow = true
       mesh.receiveShadow = true
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
@@ -193,13 +204,43 @@ export function HeroScene({ reduced, capture }: Props) {
         if (n.x > -0.1 && n.y > -0.2) targets.push({ p: h.point.clone(), n })
       }
     }
-    return { car, filmMat, hitArr, films, paintMeshes, targets, box, paint }
+    return { car, filmMat, hitArr, films, paintMeshes, targets, box, paint, glass }
   }, [gltf])
 
-  // ---- rocks, dust, chips ---------------------------------------------------
-  const fx = useMemo(() => {
-    const rockGeo = new THREE.IcosahedronGeometry(1, 0)
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x5b5650, roughness: 0.95, flatShading: true })
+
+  // ---- storm schedule: the same 60 stones for both storms ------------------------------------
+  const storm = useMemo(() => {
+    const rng = mulberry32(7)
+    const r = (a: number, b: number) => a + (b - a) * rng()
+    const hits: Hit[] = []
+    const n = rig.targets.length
+    for (let i = 0; i < STORM_HITS && n; i++) {
+      const tg = rig.targets[Math.floor(rng() * n)]
+      const h = 0.35 + (i / STORM_HITS) * (STORM_SECONDS - 1.2) + r(0, 0.1)
+      const dir = new THREE.Vector3(1, r(0.15, 0.55), r(-0.35, 0.35)).normalize()
+      const start = tg.p.clone().addScaledVector(dir, 9)
+      const bounce = tg.p.clone().sub(start).normalize().multiplyScalar(14).reflect(tg.n).multiplyScalar(0.35).add(new THREE.Vector3(0, 2, 0))
+      const scale = r(0.018, 0.04)
+      _q.setFromUnitVectors(_z, tg.n)
+      _q.multiply(new THREE.Quaternion().setFromAxisAngle(_z, r(0, 6)))
+      const chip = new THREE.Matrix4().compose(tg.p.clone().addScaledVector(tg.n, 0.004), _q.clone(), new THREE.Vector3(scale, scale, scale))
+      hits.push({ tg, h, f: r(0.45, 0.7), start, bounce, spin: new THREE.Vector3(r(0, 10), r(0, 10), r(0, 10)), scale: r(0.04, 0.09), chip })
+    }
+    hits.sort((a, b) => a.h - b.h)
+
+    const rocks = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(1, 0),
+      new THREE.MeshStandardMaterial({ color: 0x5b5650, roughness: 0.95, flatShading: true }),
+      hits.length,
+    )
+    rocks.castShadow = true
+    rocks.frustumCulled = false
+    const chipMat = new THREE.MeshBasicMaterial({ color: 0xd9d6cf, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, transparent: true })
+    const chips = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 6), chipMat, hits.length)
+    hits.forEach((hit, i) => chips.setMatrixAt(i, hit.chip))
+    chips.count = 0
+    chips.frustumCulled = false
+
     const DUST = 1400
     const dGeo = new THREE.BufferGeometry()
     const dPos = new Float32Array(DUST * 3)
@@ -214,266 +255,126 @@ export function HeroScene({ reduced, capture }: Props) {
     const dMat = new THREE.PointsMaterial({ color: 0xb9ab92, size: 0.025, transparent: true, opacity: 0, depthWrite: false })
     const dust = new THREE.Points(dGeo, dMat)
     dust.frustumCulled = false
-    const chipGeo = new THREE.CircleGeometry(1, 6)
-    const chipMat = new THREE.MeshBasicMaterial({ color: 0xd9d6cf, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, transparent: true })
+
     const group = new THREE.Group()
-    group.add(dust)
-    return { rockGeo, rockMat, DUST, dGeo, dPos, dSpd, dMat, chipGeo, chipMat, group, rocks: [] as Rock[], pool: [] as THREE.Mesh[], chips: [] as THREE.Mesh[] }
-  }, [])
-
-  // ---- loop state -----------------------------------------------------------
-  const L = useRef({ now: 0, t0: 0, hitCount: 0, lastSpawn: 0, hitSlot: 0, chapter: -1, act: 1, needsReset: true, viewShift: 0, playing: false })
-
-  const clearChips = () => {
-    fx.chips.forEach((c) => fx.group.remove(c))
-    fx.chips.length = 0
-    fx.chipMat.opacity = 1
-  }
-
-  const reset = (now: number) => {
-    const l = L.current
-    l.t0 = now
-    l.hitCount = 0
-    l.lastSpawn = 0
-    l.chapter = -1
-    l.act = 1
-    fx.rocks.forEach((r) => {
-      r.m.visible = false
-      fx.pool.push(r.m)
-    })
-    fx.rocks.length = 0
-    clearChips()
-    rig.hitArr.forEach((h) => h.set(0, -99, 0, -99))
-    heroStore.set({ hits: 0, chips: 0, chipsWithout: 0 })
-    // Reduced motion / capture: jump straight to the end of the story.
-    if (reduced || capture) {
-      l.t0 = now - (STORY.loop - 1)
-      l.act = 2
-      l.hitCount = DEFAULT_CHIPS
-      heroStore.set({ chipsWithout: DEFAULT_CHIPS })
-    }
-  }
-
-  const addChip = (tg: Target) => {
-    const c = new THREE.Mesh(fx.chipGeo, fx.chipMat)
-    c.scale.setScalar(rand(0.018, 0.04))
-    c.position.copy(tg.p).addScaledVector(tg.n, 0.004)
-    c.lookAt(tg.p.clone().add(tg.n))
-    c.rotation.z = Math.random() * 6
-    fx.group.add(c)
-    fx.chips.push(c)
-  }
-
-  const spawnRock = (t: number) => {
-    if (!rig.targets.length) return
-    const tg = rig.targets[(Math.random() * rig.targets.length) | 0]
-    const m = fx.pool.pop() ?? new THREE.Mesh(fx.rockGeo, fx.rockMat)
-    if (!m.parent) {
-      m.castShadow = true
-      fx.group.add(m)
-    }
-    m.visible = true
-    m.scale.setScalar(rand(0.04, 0.09))
-    const dir = new THREE.Vector3(1, rand(0.15, 0.55), rand(-0.35, 0.35)).normalize()
-    const start = tg.p.clone().addScaledVector(dir, 9)
-    m.position.copy(start)
-    fx.rocks.push({ m, start, tg, born: t, dur: rand(0.45, 0.7), vel: null, spin: new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(10) })
-  }
-
-  // OrbitControls sets touch-action: none, which blocks page scrolling on phones (the hero fills the screen).
-  // pan-y gives vertical swipes back to the page; horizontal drags still turn the car.
-  useEffect(() => {
-    const el = controls.current?.domElement as HTMLElement | undefined
-    if (el) el.style.touchAction = 'pan-y'
-  })
+    group.add(rocks, chips, dust)
+    return { hits, rocks, chips, chipMat, DUST, dGeo, dPos, dSpd, dMat, group }
+  }, [rig])
 
   useEffect(() => {
     heroStore.set({ ready: true })
-    L.current.needsReset = true
     return () => heroStore.set({ ready: false })
   }, [])
 
+  const clock = useRef(0)
+  const warm = useRef(false)
+  const keyLight = useRef<THREE.DirectionalLight>(null)
+  const hemi = useRef<THREE.HemisphereLight>(null)
+  const view = useRef<View | null>(null)
+  const want = useRef<View>({ az: 0, pol: 0, dist: 0, lx: 0, ly: 0 })
+  const last = SCREENS.length
+
   useFrame((state, delta) => {
-    const l = L.current
     const dt = Math.min(delta, 0.05)
-    if (!capture) l.now += dt
-    const now = l.now
-    if (l.needsReset) {
-      l.needsReset = false
-      reset(now)
+    if (!warm.current) {
+      // compile the film shader up front (it is hidden until screen 2)
+      warm.current = true
+      rig.films.forEach((m) => (m.visible = true))
+      state.gl.compile(rig.car, state.camera, state.scene)
     }
-    // Play button: the story waits at t = 0 until played, restarts on each play, and holds the result at the end.
-    const story = !reduced && !capture
-    if (story) {
-      const playing = heroStore.get().playback === 'playing'
-      if (playing && !l.playing) reset(now)
-      l.playing = playing
-      if (heroStore.get().playback === 'idle') l.t0 = now
-      else if (now - l.t0 > STORY.loop) {
-        l.t0 = now - STORY.loop
-        if (playing) heroStore.set({ playback: 'done' })
+    if (!capture) clock.current += dt
+    const now = clock.current
+
+    // ease the story position towards the scroll position (no easing for reduced motion)
+    const S = scrollStory
+    const target = capture ? 0 : THREE.MathUtils.clamp(S.target, 0, last)
+    S.u = reduced ? target : Math.abs(target - S.u) < 1e-4 ? target : S.u + (target - S.u) * (1 - Math.exp(-dt * 5))
+    const u = S.u
+
+    const hero = page.scene === 'hero'
+
+    // screen-local progress
+    const q1 = clamp01(u)
+    const q2 = clamp01(u - 1)
+    const q3 = clamp01(u - 2)
+    const filmOn = u > 1 + INSTALL.seal[0]
+    const tau = (u < 1.5 ? q1 : q3) * STORM_SECONDS // storm time: screen 1, then the replay in screen 3
+    const withFilm = u >= 1.5
+
+    // rocks: in flight towards the target, then bouncing off
+    const R = storm.rocks
+    storm.hits.forEach((hit, i) => {
+      const a = tau - (hit.h - hit.f)
+      const live = hero && (u < 1 || (u > 2 && u < 2.995)) && a > 0 && tau - hit.h < 1.2
+      if (!live) return R.setMatrixAt(i, HIDDEN)
+      if (tau < hit.h) _p.lerpVectors(hit.start, hit.tg.p, a / hit.f)
+      else {
+        const s = tau - hit.h
+        _p.copy(hit.tg.p).addScaledVector(hit.bounce, s)
+        _p.y -= 4.9 * s * s
+        if (_p.y < 0.05) return R.setMatrixAt(i, HIDDEN)
       }
-    }
-    const t = now - l.t0
-
-    // Act 2 begins: remember act 1's damage, fade the chips away, restart the hit counter.
-    if (l.act === 1 && t >= STORY.act2) {
-      l.act = 2
-      heroStore.set({ chipsWithout: fx.chips.length })
-      l.hitCount = 0
-    }
-    if (l.act === 2 && fx.chips.length) {
-      fx.chipMat.opacity = Math.max(0, 1 - (t - STORY.act2) / 0.6)
-      if (fx.chipMat.opacity === 0) clearChips()
-    }
-    const withFilm = l.act === 2
-
-    // chapter captions
-    let s = 0
-    CHAPTERS.forEach((c, i) => {
-      if (t >= c.start) s = i
+      _e.set(hit.spin.x * tau, hit.spin.y * tau, hit.spin.z * tau)
+      _q.setFromEuler(_e)
+      _s.setScalar(hit.scale)
+      R.setMatrixAt(i, _m.compose(_p, _q, _s))
     })
-    if (s !== l.chapter) {
-      l.chapter = s
-      heroStore.set({ chapter: s })
-    }
-    const bar = progressBar.el
-    if (bar) {
-      CHAPTERS.forEach((c, i) => {
-        const v = THREE.MathUtils.clamp((t - c.start) / (chapterEnd(i) - c.start), 0, 1)
-        bar.style.setProperty(`--p${i}`, v.toFixed(3))
-      })
-    }
+    R.instanceMatrix.needsUpdate = true
 
-    // film install (act 2)
-    const p = withFilm ? THREE.MathUtils.clamp((t - STORY.install[0]) / STORY.install[1], 0, 1) : 0
-    rig.filmMat.uniforms.uP.value = p * p * (3 - 2 * p)
+    // chips: one per landed stone in screen 1; cleared (fresh paint) at the start of screen 2
+    let landed = 0
+    while (landed < storm.hits.length && storm.hits[landed].h <= tau) landed++
+    storm.chips.count = withFilm ? 0 : landed
+    storm.chipMat.opacity = u <= 1 ? 1 : 1 - phase(q2, INSTALL.clearChips)
+    storm.chips.visible = storm.chipMat.opacity > 0.01
+
+    // film: sealed on at the end of screen 2; gold ripples where stones hit it in screen 3
+    const seal = phase(q2, INSTALL.seal)
+    rig.filmMat.uniforms.uP.value = u >= 2 ? 1 : smooth(seal)
     rig.filmMat.uniforms.uT.value = now
-    // during the layers chapter the film is shown lifted off as car-shaped shells (CarLayers)
-    const shells = !reduced && !capture && layersActive(t - STORY.layers)
-    rig.films.forEach((m) => (m.visible = withFilm && p > 0 && !shells))
-
-    // storm (one per act)
-    const inStorm = (w: readonly [number, number]) => t > w[0] && t < w[1]
-    const storm = !reduced && !capture && (inStorm(STORY.storm1) || inStorm(STORY.storm2))
-    if (storm && now - l.lastSpawn > 0.16) {
-      l.lastSpawn = now
-      spawnRock(now)
-      if (Math.random() < 0.5) spawnRock(now)
+    // car moment: a gold scan line runs nose to tail across the film
+    const scan = page.scene === 'band' ? THREE.MathUtils.smoothstep(page.p, 0.2, 0.8) : -1
+    rig.filmMat.uniforms.uScan.value = scan > 0 && scan < 1 ? THREE.MathUtils.lerp(rig.box.max.x + 0.2, rig.box.min.x - 0.2, scan) : -99
+    rig.films.forEach((m) => (m.visible = filmOn || !hero))
+    let slot = 0
+    for (let i = storm.hits.length - 1; i >= 0 && slot < MAXH; i--) {
+      const hit = storm.hits[i]
+      const age = tau - hit.h
+      if (u > 2 && age >= 0 && age < 1.4) rig.hitArr[slot++].set(hit.tg.p.x, hit.tg.p.y, hit.tg.p.z, now - age)
     }
-    fx.dMat.opacity = THREE.MathUtils.lerp(fx.dMat.opacity, storm ? 0.75 : 0, 0.05)
-    if (fx.dMat.opacity > 0.01) {
-      const dPos = fx.dPos
-      for (let i = 0; i < fx.DUST; i++) {
-        dPos[i * 3] -= fx.dSpd[i] * dt
+    for (; slot < MAXH; slot++) rig.hitArr[slot].set(0, -99, 0, -99)
+
+    // dust: drifts in real time during both storms
+    const inStorm = !reduced && !capture && hero && (u < 0.97 || u > 2.03)
+    const drive = reduced ? 0 : weights.installers
+    storm.dMat.opacity = THREE.MathUtils.lerp(storm.dMat.opacity, Math.max(inStorm ? 0.75 : 0, drive * 0.6), 0.05)
+    if (storm.dMat.opacity > 0.01) {
+      const dPos = storm.dPos
+      for (let i = 0; i < storm.DUST; i++) {
+        dPos[i * 3] -= storm.dSpd[i] * dt
         dPos[i * 3 + 1] += Math.sin(now * 3 + i) * 0.002
         if (dPos[i * 3] < -5) dPos[i * 3] = 14
       }
-      fx.dGeo.attributes.position.needsUpdate = true
+      storm.dGeo.attributes.position.needsUpdate = true
     }
 
-    // rocks
-    for (let i = fx.rocks.length - 1; i >= 0; i--) {
-      const r = fx.rocks[i]
-      r.m.rotation.x += r.spin.x * dt
-      r.m.rotation.y += r.spin.y * dt
-      if (!r.vel) {
-        const k = (now - r.born) / r.dur
-        if (k < 1) r.m.position.lerpVectors(r.start, r.tg.p, k)
-        else {
-          r.m.position.copy(r.tg.p)
-          const inc = r.tg.p.clone().sub(r.start).normalize().multiplyScalar(14)
-          r.vel = inc.reflect(r.tg.n).multiplyScalar(0.35).add(new THREE.Vector3(0, 2, 0))
-          l.hitCount++
-          if (withFilm) {
-            rig.hitArr[l.hitSlot].set(r.tg.p.x, r.tg.p.y, r.tg.p.z, now)
-            l.hitSlot = (l.hitSlot + 1) % MAXH
-          } else addChip(r.tg)
-        }
-      } else {
-        r.vel.y -= 9.8 * dt
-        r.m.position.addScaledVector(r.vel, dt)
-        if (r.m.position.y < 0.05) {
-          r.m.position.y = 0.05
-          r.vel.y *= -0.3
-          r.vel.x *= 0.6
-          r.vel.z *= 0.6
-        }
-        if (now - r.born > 4) {
-          r.m.visible = false
-          fx.pool.push(r.m)
-          fx.rocks.splice(i, 1)
-        }
-      }
-    }
-    heroStore.set({ hits: l.hitCount, chips: withFilm ? 0 : fx.chips.length })
-    // Story camera: ease to the front for the payoff chapters, otherwise free auto-rotate.
-    const c = controls.current
-    if (c && !reduced && !capture) {
-      const front = FRONT_CHAPTERS.has(l.chapter)
-      c.autoRotate = !front
-      const k = 1 - Math.exp(-dt * 1.6)
-      let dist: number | null = null
-      if (front) {
-        const az = c.getAzimuthalAngle()
-        const diff = Math.atan2(Math.sin(FRONT_AZIMUTH - az), Math.cos(FRONT_AZIMUTH - az))
-        c.setAzimuthalAngle(az + diff * k)
-      }
-      // layers chapter: look down from higher so the sheets show their surfaces, not just their edges
-      // ...and settle back to the opening height when the next storm (or a new act / loop) starts
-      const polTarget = l.chapter === LAYERS_CHAPTER ? LAYERS_POLAR : POLAR_RESET_CHAPTERS.has(l.chapter) ? BASE_POLAR : null
-      if (polTarget !== null) {
-        const pol = c.getPolarAngle()
-        c.setPolarAngle(pol + (polTarget - pol) * k)
-      }
-      // layers chapter: shift the framing left so the labels have room on the right
-      const portrait = size.width < size.height
-      const shiftTarget = l.chapter === LAYERS_CHAPTER ? (portrait ? 0.2 : 0.07) : 0
-      l.viewShift = THREE.MathUtils.lerp(l.viewShift, shiftTarget, k)
-      const cam = c.object as THREE.PerspectiveCamera
-      // (landscape also drops the framing a little so the stack clears the header)
-      const vShift = portrait ? 0 : -l.viewShift * 0.9
-      if (l.viewShift > 0.001) cam.setViewOffset(size.width, size.height, l.viewShift * size.width, vShift * size.height, size.width, size.height)
-      else if (cam.view) cam.clearViewOffset()
-      if (PAYOFF_CHAPTERS.has(l.chapter)) dist = size.width < size.height ? BASE_DISTANCE : PAYOFF_DISTANCE
-      else if (RESET_CHAPTERS.has(l.chapter)) dist = BASE_DISTANCE
-      else if (l.chapter === LAYERS_CHAPTER) dist = size.width < size.height ? 11.5 : LAYERS_DISTANCE
-      if (dist !== null) {
-        _off.copy(c.object.position).sub(c.target)
-        _off.setLength(THREE.MathUtils.lerp(_off.length(), dist, k))
-        c.object.position.copy(c.target).add(_off)
-      }
-    }
-    // idle: pin the play button to the middle of the car (centre of its bounding box, on screen)
-    const pa = playAnchor.el
-    if (pa && heroStore.get().playback === 'idle') {
-      _off.set(0, rig.box.max.y * 0.45, 0).project(state.camera)
-      pa.style.left = `${((_off.x * 0.5 + 0.5) * 100).toFixed(2)}%`
-      pa.style.top = `${((-_off.y * 0.5 + 0.5) * 100).toFixed(2)}%`
-    }
-    storyClock.t = t
-    storyClock.chapter = l.chapter
-    storyClock.animate = !reduced && !capture
+    // camera: hero keyframes by story position, then one view per page scene (camera.ts), eased between
+    const aspect = size.width / size.height
+    if (hero || capture) heroView(u, aspect, want.current)
+    else sceneView(page.scene, page.p, aspect, want.current)
+    if (!view.current) view.current = { ...want.current }
+    const V = view.current
+    const kc = capture || reduced ? 1 : 1 - Math.exp(-dt * (hero && weights.hero > 0.97 ? 12 : 2.2))
+    for (const key of ['az', 'pol', 'dist', 'lx', 'ly'] as const) V[key] += (want.current[key] - V[key]) * kc
+    applyView(V, state.camera as THREE.PerspectiveCamera)
     rig.filmMat.uniforms.uCam.value.copy(state.camera.position)
   })
 
   return (
     <>
-      <OrbitControls
-        ref={controls}
-        target={[0, 0.6, 0]}
-        enableDamping
-        enablePan={false}
-        // No wheel/pinch zoom: it swallowed page scrolling, and the story drives the distance anyway.
-        enableZoom={false}
-        minDistance={5}
-        maxDistance={13}
-        maxPolarAngle={1.45}
-        autoRotate={!reduced && !capture}
-        autoRotateSpeed={0.5}
-      />
-      <hemisphereLight args={[0x8fa3d9, 0x05070f, 0.5 * Math.PI]} />
+      <hemisphereLight ref={hemi} args={[0x8fa3d9, 0x05070f, 0.5 * Math.PI]} />
       <directionalLight
+        ref={keyLight}
         position={[5, 8, 4]}
         intensity={2.2 * Math.PI}
         castShadow
@@ -489,8 +390,11 @@ export function HeroScene({ reduced, capture }: Props) {
         <meshStandardMaterial color={0x0c1430} roughness={0.35} metalness={0.2} />
       </mesh>
       <primitive object={rig.car} />
-      <CarLayers carTop={rig.box.max.y} paintColor={rig.paint.color} />
-      <primitive object={fx.group} />
+      <FilmRoll car={rig.car} carTop={rig.box.max.y} />
+      <primitive object={storm.group} />
+      {!capture && (
+        <PageFx car={rig.car} paint={rig.paint} glass={rig.glass} box={rig.box} keyLight={keyLight} hemi={hemi} reduced={reduced} isMobile={isMobile} />
+      )}
     </>
   )
 }

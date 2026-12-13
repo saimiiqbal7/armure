@@ -44,7 +44,7 @@ export default function HeroCanvas({ active, isMobile, reduced, capture }: Props
         />
       )}
       <Suspense fallback={null}>
-        <HeroScene reduced={reduced} capture={capture} />
+        <HeroScene reduced={reduced} capture={capture} isMobile={isMobile} />
       </Suspense>
     </Canvas>
   )

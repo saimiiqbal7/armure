@@ -12,7 +12,7 @@ export function Podcast() {
   const [playing, setPlaying] = useState(false)
 
   return (
-    <section id="podcast" aria-labelledby="podcast-heading" className="section relative overflow-hidden">
+    <section id="podcast" aria-labelledby="podcast-heading" className="section relative overflow-hidden" data-scene="podcast" data-veil="0.55">
       <div className="container-x grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
         <div className="lg:col-span-5" data-reveal>
           <p className="eyebrow">

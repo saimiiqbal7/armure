@@ -9,7 +9,7 @@ const covered = [
 
 export function Warranty() {
   return (
-    <section id="warranty" aria-labelledby="warranty-heading" className="section bg-navy">
+    <section id="warranty" aria-labelledby="warranty-heading" className="section" data-scene="warranty" data-veil="0.6">
       <div className="container-x grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <div>
           <SectionHeading

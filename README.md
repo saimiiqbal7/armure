@@ -25,9 +25,7 @@ Node 20 or newer.
 | **Logo** | `public/ArmureLogo.webp` (master, transparent) | Already the real logo. If it changes, replace the file and run `npm run logo` (regenerates `public/brand/logo.webp`, favicon, apple-touch icon), then `npm run posters` for the OG image. |
 | **Partner logos** | `src/sections/Partners.tsx` | Drop monochrome SVGs in `public/partners/` and set `logo: '/partners/basf.svg'` per entry. Entries without a logo show the name as text. |
 | **TPU pellets image** | `src/sections/Partners.tsx` | Set `src` on the `ImageSlot` (e.g. `/partners/tpu-pellets.webp`). |
-| **About background image** | `src/sections/About.tsx` | Set `src` on the `ImageSlot`. It is dimmed automatically. |
 | **Product images (×7)** | `src/data/films.ts` → `image` | Add photos to `public/products/` and set e.g. `image: '/products/ultra.webp'`. **Use real installs, not stock supercar photos.** |
-| **Full-width car image** | `src/sections/ImageBand.tsx` | Set `src`. |
 | **Spec values** | `src/data/films.ts` | Every unknown value is `null` with a `// TBC:` comment, and shows as "TBC". Search the file for `TBC`. Currently TBC: thickness for all films except Ultra Plus; warranty for Gloss Black, Matte and Window Film; finish for Platinum and Window Film. |
 | **"View more" links** | `src/data/films.ts` → `moreHref` | Currently jump to the comparison table. Point them at product pages or PDFs when they exist. |
 | **Social links** | `src/config/site.ts` → `social` | Facebook and Instagram point at the generic home pages. WhatsApp uses `contact.whatsapp`. |
@@ -40,37 +38,53 @@ Node 20 or newer.
 
 ---
 
-## Hero: the 3D demo
+## Hero: the 3D scroll story
 
-Ported from `reference/index.html`, which stays in the repo as the reference.
+Built from the prototype in `reference/index.html` (studio, car, film shader, rocks, dust and chips), which stays in the repo as the reference.
 
 ```
 src/hero/
-  Hero.tsx          section: poster image, lazy canvas, UI overlay (captions, story progress)
+  Stage.tsx         the fixed 3D backdrop behind the whole page: poster, lazy canvas, veil
+  director.ts       scroll director: which section (data-scene) is in view, how far through it, veil strength
+  PageFx.tsx        what happens to the car in each section after the hero
+  Hero.tsx          hero section: text panels, scroll → story position, parallax
   HeroCanvas.tsx    <Canvas>: DPR cap, PerformanceMonitor, pauses offscreen
-  HeroScene.tsx     the port: studio env, lights, floor, OrbitControls, setupCar(), rocks, dust, chips, story loop
+  HeroScene.tsx     studio env, lights, floor, setupCar(), storm schedule (rocks, chips, dust), film ripples
+  FilmRoll.tsx      screen 2: roll, unrolling sheet, blade, cut piece draping onto the car
+  camera.ts         hero camera keyframes + one camera view per page section
   filmMaterial.ts   film ShaderMaterial (GLSL verbatim from the prototype)
-  stages.ts         story chapters (captions) + timings
-  store.ts          state shared between the 3D loop and the DOM overlay
+  stages.ts         screen copy, storm and install timings
+  store.ts          ready/failed state, hero story position, active page scene
   CaptureView.tsx   frozen render used by the poster script
 ```
 
-- **Story with a play button.** The prototype's With/Without/Replay buttons are replaced by one ~38 s story in two acts on the same car, with a thin chapter bar showing progress. The hero opens on a title slide ("The Ultimate Protection") with the car turning and a **Play the story** button pinned to the car (the 3D loop projects the car's centre to screen each frame and moves the button there; before the 3D loads it sits where the car is in the poster). Play starts the slideshow from the beginning (and loads the 3D if it hasn't loaded yet). At the end the story holds on "Not a mark." with a **Replay** button. Playback state is `playback` in `store.ts` (`idle` / `playing` / `done`); the loop in `HeroScene.tsx` holds the clock at 0 while idle.
-  - **Act 1, "Your car without Armure PPF"** (title slide), then The road, then "Chipped." The hits become white chips.
-  - **Act 2, "Your car with Armure PPF"** (title slide; the chips clear and the film goes on), then "Engineered in layers", the same storm, then "Not a mark." The result line quotes act 1's real chip count.
-  - **Engineered in layers** (`CarLayers.tsx`, layer list in `layers.ts`): seven car-sized 3D sheets rise out of the car, top coat first, and stack above it. The sheets are self-healing top coat, TPU film core, adhesive, clear coat, base paint, primer and metal; each has real thickness and a gentle panel curve. Leader-line labels line up beside them, and the camera looks down from higher so the sheet surfaces read. Then the sheets sink back into the body. Phase timings are in `LAYER_TIMING` in `stages.ts`; sheet size, spacing and curvature are constants at the top of `CarLayers.tsx`.
-  - During the payoff and layers chapters the camera eases to the front three-quarter view so the chips (or their absence) are visible, then auto-rotate resumes.
-  - Captions are centred, title-slide style, and play as slides (`HeroCaption.tsx`, CSS keyframes in `index.css` under "Slide-show captions"). Headlines rise word by word, the payoff headlines stamp in letter by letter (red for "Chipped.", mustard for "Not a mark."), an outlined chapter number slides in behind, and a diagonal mustard wipe marks each act change. Reduced motion shows plain text.
-  - Chapter copy and timings are in `stages.ts`. To show only the protected run, set `STORY.act2` to 0 and drop chapters 1–3.
-- **Car:** `public/car.glb`, the Mercedes-Benz 300 SL Gullwing by Lexyc16 (CC BY 4.0). The licence requires attribution: the credit line is in the footer (`src/sections/Footer.tsx`). Keep it while this model is used. Paint meshes are found by material name (`/paint|main_color|carbody/i`), and the prototype's orientation logic is kept. Verified: the car faces +x, rocks hit the front, and the film covers both `main_color` meshes.
-- **Faithful colours:** `<Canvas legacy>` turns off three.js colour management, and light intensities are ×π. This matches the prototype's three r128 rendering; it was compared side by side.
-- **Deviations from the prototype, all small:**
-  - rock and chip geometry is pooled
-  - a soft gradient sits behind the bottom captions for legibility
-  - very narrow portrait screens use a 58° lens so the car's nose stays in frame
-- **Scrolling:** the hero never traps the page. Wheel zoom is off (the story sets the camera distance), and on touch screens vertical swipes scroll the page while horizontal drags turn the car (`touch-action: pan-y`). When the story ends, **Replay** and **Explore Armure** (jumps to the podcast section) appear.
-- **Reduced motion:** no auto-rotate, no dust or rocks; the hero shows the final "Not a mark." state.
-- **No WebGL:** the poster image plus the result caption.
+- **The car stays behind the whole page.** The 3D stage is `position: fixed` behind everything (`Stage.tsx`); the sections scroll over it. A dark veil fades in behind text-heavy sections (each section sets `data-veil`, 0 to 1) and lifts for the car moments. After the hero, every section does something to the car (`data-scene` on the section; effects in `PageFx.tsx`, camera views in `sceneView` in `camera.ts`). The camera keeps orbiting forwards down the page:
+  - **Podcast:** photographer flashes go off around the car ("on camera"), at most about two a second.
+  - **About:** a showroom light sweeps along the bodywork.
+  - **Partners:** a vortex of TPU pellets (the raw material) swirls around the car.
+  - **Products:** the car's finish follows the product row in the middle of the screen (`data-finish` on each row, mapped in `Products.tsx`): gloss, high gloss (Ultra Plus), gloss black, matte, and tinted windows for Window Film. Platinum's finish is TBC, so it shows gloss.
+  - **Warranty:** days pass: the sun rises and sets over the car two and a half times.
+  - **Installers:** the car drives: road markings and dust stream past.
+  - **Car moment** (`sections/CarMoment.tsx`, replaces the old full-width image band): no veil; the car turns while a gold scan line passes over the film (the one addition to the prototype shader, `uScan`).
+  - **Contact:** parked facing you, headlights on.
+  - All effect lights exist from the first frame (at zero intensity), and the instanced effects are always drawn (at zero scale), so nothing compiles mid-scroll.
+- **Hero: scroll, not playback.** The hero section is four viewports tall. The fixed 3D stage stays put while you scroll through three screens, and each screen's text panel scrolls past over it (parallax: panels drift at 0.75× the page; the big outlined numbers move faster). Every 3D effect is a pure function of the scroll position, so scrolling back up rewinds it (chips un-chip, the film peels back).
+  1. **"Your car without Armure PPF"**: dust, tiny stones and gravel fly at the car; each stone that lands leaves a chip.
+  2. **"Cut from the roll."**: the chips clear (fresh paint). A giant roll of film drops in ahead of the car and unrolls a sheet over it, a glowing blade cuts the sheet free, the roll leaves, and the cut piece slides over the car and settles onto the body from the middle out. The prototype's gold sweep then seals the film on.
+  3. **"Your car with Armure PPF"**: the same storm (same stones, same targets, from a seeded schedule). The film shows gold ripples and the paint stays clean.
+- **Where to tune:**
+  - Copy is in `SCREENS` in `stages.ts`. The install phases (roll in, unroll, cut, slide, drape, seal) are in `INSTALL`, as fractions of screen 2.
+  - Camera framing per scroll position is `KEYS` in `camera.ts`.
+  - Panel resting positions and parallax speeds are constants at the top of `Hero.tsx`.
+  - Roll and sheet sizes are at the top of `FilmRoll.tsx`.
+- **Drape:** the cut piece follows the car's real shape. On the first frame the car is rendered once from above into a 64×28 height image, which the sheet vertices sample as they settle. The roll and film shaders are also compiled then, so nothing stalls mid-scroll.
+- **Smoothness:** the story position eases towards the scroll position, so fast scrolls still play smoothly. Dust drifts in real time during both storms.
+- **Car:** `public/car.glb`, the Mercedes-Benz 300 SL Gullwing by Lexyc16 (CC BY 4.0). The licence requires attribution: the credit line is in the footer (`src/sections/Footer.tsx`). Keep it while this model is used. Paint meshes are found by material name (`/paint|main_color|carbody/i`), and the prototype's orientation logic is kept. The car faces +x, and stones come from ahead of it.
+- **Faithful colours:** `<Canvas legacy>` turns off three.js colour management, and light intensities are ×π, matching the prototype's three r128 rendering.
+- **Scrolling is never trapped:** the canvas takes no pointer input; the page scrolls normally. Section backgrounds are transparent or translucent so the car shows through; cards, tables and form fields keep solid backgrounds.
+- **Reduced motion:** the story still follows the scrollbar (the visitor drives it) but without easing, dust, parallax drift, flashes, pellet motion or driving.
+- **No WebGL, or before the 3D loads:** the poster image stays fixed behind the page while the content scrolls over it.
+- **Removed in this version:** the play button and slideshow captions, and the "Engineered in layers" chapter. The layers could return as a fourth screen.
 
 ### Model optimisation
 
@@ -85,7 +99,7 @@ The result is **3.49 MB → 526 KB**. Meshopt is decoded by drei's `useGLTF` wit
 
 ### Poster and OG image
 
-Rendered from the real scene:
+Rendered from the real scene (the opening frame of the scroll story):
 
 ```bash
 npm run build && npm run preview   # terminal 1
@@ -103,7 +117,7 @@ This writes `public/hero/poster.webp`, `poster-mobile.webp` and `public/og-image
 - Pixel ratio is capped at 1.5 on mobile. PerformanceMonitor drops it when the frame rate falls. Rendering stops when the hero is offscreen.
 - CSS is inlined into the pre-rendered HTML. Fonts (Archivo Black, Archivo) are self-hosted, latin subset.
 
-Lighthouse mobile, on a local production preview: **Performance 86–98 across runs (97 on the latest) · Accessibility 100 · Best Practices 100 · SEO 100**. Initial transfer is 232 KB.
+Lighthouse mobile, on a local production preview: **Performance 86–98 across runs (98 on the latest, with the car behind the whole page) · Accessibility 100 · Best Practices 100 · SEO 100**. Initial transfer is 232 KB.
 
 ## SEO
 

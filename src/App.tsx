@@ -1,4 +1,5 @@
 import { Hero } from './hero/Hero'
+import { Stage } from './hero/Stage'
 import { Header } from './sections/Header'
 import { About } from './sections/About'
 import { Podcast } from './sections/Podcast'
@@ -6,7 +7,7 @@ import { Partners } from './sections/Partners'
 import { Products } from './sections/Products'
 import { Warranty } from './sections/Warranty'
 import { FindInstaller } from './sections/FindInstaller'
-import { ImageBand } from './sections/ImageBand'
+import { CarMoment } from './sections/CarMoment'
 import { Contact } from './sections/Contact'
 import { Footer } from './sections/Footer'
 import { WhatsAppFab } from './components/WhatsAppFab'
@@ -20,6 +21,7 @@ export default function App() {
         Skip to content
       </a>
       <Header />
+      <Stage />
       <main id="main">
         <Hero />
         <Podcast />
@@ -28,7 +30,7 @@ export default function App() {
         <Products />
         <Warranty />
         <FindInstaller />
-        <ImageBand />
+        <CarMoment />
         <Contact />
       </main>
       <Footer />

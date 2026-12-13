@@ -15,7 +15,7 @@ const partners: { name: string; logo?: string }[] = [
 
 export function Partners() {
   return (
-    <section id="partners" aria-labelledby="partners-heading" className="section bg-night">
+    <section id="partners" aria-labelledby="partners-heading" className="section" data-scene="partners" data-veil="0.6">
       <div className="container-x grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
         <div data-reveal>
           <p className="eyebrow">Our premium raw material</p>

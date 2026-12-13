@@ -4,7 +4,7 @@ import * as THREE from 'three'
 export const MAXH = 10
 
 /**
- * Armure film shader. GLSL is ported verbatim from reference/index.html:
+ * Armure film shader. GLSL is ported from reference/index.html unchanged, plus one addition (uScan, a gold scan band):
  * sweep from front to back with a gold leading edge, fresnel sheen, gold impact ripples.
  */
 export function createFilmMaterial() {
@@ -22,10 +22,12 @@ export function createFilmMaterial() {
       uInf: { value: 0.01 },
       uFront: { value: 2.5 },
       uBack: { value: -2.5 },
+      // added for the page's car moment: x position of a gold scan band (-99 = off)
+      uScan: { value: -99 },
     },
     vertexShader: `uniform float uInf;varying vec3 vW;varying vec3 vN;
     void main(){vec4 w=modelMatrix*vec4(position+normal*uInf,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform float uP;uniform float uT;uniform vec4 uHits[${MAXH}];uniform vec3 uCam;uniform float uFront;uniform float uBack;varying vec3 vW;varying vec3 vN;
+    fragmentShader: `uniform float uScan;uniform float uP;uniform float uT;uniform vec4 uHits[${MAXH}];uniform vec3 uCam;uniform float uFront;uniform float uBack;varying vec3 vW;varying vec3 vN;
     void main(){
       float front=mix(uFront+.1,uBack-.1,uP);
       float d=vW.x-front;
@@ -46,6 +48,7 @@ export function createFilmMaterial() {
           col+=vec3(1.,.8,.3)*(ring*1.6+core*2.5);a+=ring*.7+core;
         }
       }
+      float sc=exp(-pow((vW.x-uScan)*9.,2.));col+=vec3(1.,.82,.35)*sc*1.6;a+=sc*.7;
       gl_FragColor=vec4(col,clamp(a,0.,1.));
     }`,
   })

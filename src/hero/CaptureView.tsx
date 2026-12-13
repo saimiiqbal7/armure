@@ -11,7 +11,7 @@ declare global {
 
 /**
  * /?capture=desktop | mobile | og
- * One frozen frame of the hero in its result state, for the poster images and the OG image.
+ * One frozen frame of the hero (the opening frame of the scroll story), for the poster images and the OG image.
  * Used by scripts/render-posters.ts.
  */
 export function CaptureView() {
