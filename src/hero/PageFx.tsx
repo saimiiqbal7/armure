@@ -165,7 +165,8 @@ export function PageFx({ car, paint, glass, box, reduced, isTouch }: Props) {
     const wi = W.installers
     if (wi > 0.01 || S.roadOn) {
       S.roadOn = wi > 0.01
-      S.road += (now - S.roadT) * 16 * wi
+      // the installers route map boosts the drive while its dot travels between cities
+      S.road += (now - S.roadT) * 16 * wi * (1 + 2.5 * page.driveBoost)
       roadTravel.d = S.road
       const mat = fx.dashes.material as THREE.MeshBasicMaterial
       mat.opacity = 0.75 * wi

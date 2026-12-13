@@ -275,6 +275,56 @@ html[data-stage='live'] .layer-diagram { display: none; }
   .compare-row__value { min-width: 0; }
 }
 
+/* Installers (sections/FindInstaller.tsx, RouteMap.tsx) */
+.installers-layout { display: grid; gap: 32px; }
+/* let the scrolling chip row shrink instead of widening the page */
+.installers-layout > * { min-width: 0; }
+@media (min-width: 1024px) {
+  .installers-layout { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 48px; align-items: start; }
+  .installers-map { position: sticky; top: 6rem; }
+}
+.installers-map { padding: 18px; background: rgb(7 12 31 / .82); border: 1px solid rgb(236 231 220 / .08); }
+.city-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
+.city-chip {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 38px; padding: 0 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; color: var(--color-bone); border: 1px solid rgb(236 231 220 / .2); background: rgb(236 231 220 / .03);
+}
+.city-chip:hover { border-color: var(--color-mustard); }
+.city-chip[aria-pressed='true'] { border-color: var(--color-mustard); background: rgb(242 193 78 / .14); color: var(--color-mustard); }
+.city-chip__n { font-size: 11px; color: var(--color-steel); }
+/* desktop: the map carries the cities, so only "All cities" stays as a chip */
+@media (min-width: 1024px) { .city-chip[data-desktop='hide'] { display: none; } }
+
+.route-map { position: relative; container-type: inline-size; max-width: 26rem; margin-inline: auto; }
+@media (max-width: 1023px) { .route-map { max-width: 19rem; } }
+.route-map__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.route-map__road { stroke: rgb(242 193 78 / .32); stroke-width: 1.4; }
+.route-map__pulse { stroke: #ffe3a0; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 4 96; animation: rm-pulse 3.2s linear infinite; opacity: .8; }
+@keyframes rm-pulse { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.route-map__trail { fill: none; stroke: var(--color-mustard); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.route-map__node { fill: rgb(242 193 78 / .2); stroke: var(--color-mustard); stroke-width: 1.5; transition: fill .3s; }
+.route-map__node[data-on='true'] { fill: rgb(242 193 78 / .75); }
+.route-map__dot { fill: #fff3cf; }
+@media (prefers-reduced-motion: reduce) { .route-map__pulse { animation: none; opacity: 0; } }
+.route-map__btn {
+  position: absolute; translate: -50% -50%; width: max(40px, calc(var(--r) * 2 + 8px)); aspect-ratio: 1; border-radius: 999px;
+}
+.route-map__btn:focus-visible { outline: 2px solid var(--color-bone); outline-offset: 2px; }
+.route-map__name {
+  position: absolute; top: 50%; translate: 0 -50%; white-space: nowrap; pointer-events: none;
+  font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--color-bone); opacity: .8;
+}
+.route-map__btn[data-side='right'] .route-map__name { left: calc(100% + 2px); }
+.route-map__btn[data-side='left'] .route-map__name { right: calc(100% + 2px); }
+.route-map__btn[data-side='below'] .route-map__name { top: calc(100% + 8px); left: 50%; translate: -50% 0; }
+.route-map__btn[aria-pressed='true'] .route-map__name { color: var(--color-mustard); opacity: 1; }
+.route-map__tip {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; white-space: nowrap; pointer-events: none; z-index: 2;
+  padding: 5px 9px; font-size: 12px; font-weight: 600; color: var(--color-night); background: var(--color-mustard);
+  opacity: 0; transition: opacity .15s;
+}
+.route-map__btn:hover .route-map__tip, .route-map__btn:focus-visible .route-map__tip { opacity: 1; }
+
 /* Podcast video (sections/Podcast.tsx): click-to-load facade */
 .podcast-frame {
   position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-navy);

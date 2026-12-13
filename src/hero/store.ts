@@ -49,4 +49,6 @@ export const page: {
   /** product row under the middle of the screen (data-product), and how far through it the reader is */
   product: string | null
   productP: number
-} = { scene: 'hero', p: 0, finish: 'gloss', product: null, productP: 0 }
+  /** 0..1: the installers route map sets this while its gold dot travels; the car "drives" harder in sync */
+  driveBoost: number
+} = { scene: 'hero', p: 0, finish: 'gloss', product: null, productP: 0, driveBoost: 0 }
