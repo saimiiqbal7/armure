@@ -58,14 +58,11 @@ src/hero/
   CaptureView.tsx   frozen render used by the poster script
 ```
 
-- **The car stays behind the whole page.** The 3D stage is `position: fixed` behind everything (`Stage.tsx`); the sections scroll over it. A dark veil fades in behind text-heavy sections (each section sets `data-veil`, 0 to 1) and lifts for the car moments. After the hero, every section does something to the car (`data-scene` on the section; effects in `PageFx.tsx`, camera views in `sceneView` in `camera.ts`). The camera keeps orbiting forwards down the page:
-  - **Podcast:** photographer flashes go off around the car ("on camera"), at most about two a second.
+- **The car stays behind the whole page.** The 3D stage is `position: fixed` behind everything (`Stage.tsx`); the sections scroll over it. A dark veil fades in behind text-heavy sections (each section sets `data-veil`, 0 to 1) and lifts for the car moments. After the hero, every section sets a camera view (`data-scene` on the section; views in `sceneView` in `camera.ts`), and some also do something to the car (effects in `PageFx.tsx`). Podcast, Partners and Warranty have no effect: the car rests under the studio lights while the camera drifts slowly. The camera keeps orbiting forwards down the page:
   - **About:** a showroom light sweeps along the bodywork.
-  - **Partners:** a vortex of TPU pellets (the raw material) swirls around the car.
   - **Products:** the car's finish follows the product row in the middle of the screen (`data-finish` on each row, mapped in `Products.tsx`): gloss, high gloss (Ultra Plus), gloss black, matte, and tinted windows for Window Film. Platinum's finish is TBC, so it shows gloss.
-  - **Warranty:** days pass: the sun rises and sets over the car two and a half times.
   - **Installers:** the car drives: road markings and dust stream past.
-  - **Car moment** (`sections/CarMoment.tsx`, replaces the old full-width image band): no veil; the car turns while a gold scan line passes over the film (the one addition to the prototype shader, `uScan`).
+  - **Car moment** (`sections/CarMoment.tsx`, replaces the old full-width image band): no veil; the camera turns slowly around the car under the unchanged studio lights.
   - **Contact:** parked facing you, headlights on.
   - All effect lights exist from the first frame (at zero intensity), and the instanced effects are always drawn (at zero scale), so nothing compiles mid-scroll.
 - **Hero: scroll, not playback.** The hero section is four viewports tall. The fixed 3D stage stays put while you scroll through three screens, and each screen's text panel scrolls past over it (parallax: panels drift at 0.75× the page; the big outlined numbers move faster). Every 3D effect is a pure function of the scroll position, so scrolling back up rewinds it (chips un-chip, the film peels back).
@@ -82,7 +79,7 @@ src/hero/
 - **Car:** `public/car.glb`, the Mercedes-Benz 300 SL Gullwing by Lexyc16 (CC BY 4.0). The licence requires attribution: the credit line is in the footer (`src/sections/Footer.tsx`). Keep it while this model is used. Paint meshes are found by material name (`/paint|main_color|carbody/i`), and the prototype's orientation logic is kept. The car faces +x, and stones come from ahead of it.
 - **Faithful colours:** `<Canvas legacy>` turns off three.js colour management, and light intensities are ×π, matching the prototype's three r128 rendering.
 - **Scrolling is never trapped:** the canvas takes no pointer input; the page scrolls normally. Section backgrounds are transparent or translucent so the car shows through; cards, tables and form fields keep solid backgrounds.
-- **Reduced motion:** the story still follows the scrollbar (the visitor drives it) but without easing, dust, parallax drift, flashes, pellet motion or driving.
+- **Reduced motion:** the story still follows the scrollbar (the visitor drives it) but without easing, dust, parallax drift, light-sweep motion or driving.
 - **No WebGL, or before the 3D loads:** the poster image stays fixed behind the page while the content scrolls over it.
 - **Removed in this version:** the play button and slideshow captions, and the "Engineered in layers" chapter. The layers could return as a fourth screen.
 

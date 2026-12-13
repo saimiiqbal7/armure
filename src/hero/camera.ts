@@ -66,20 +66,22 @@ export function sceneView(scene: SceneName, p: number, aspect: number, out: View
     out.ly = ly
     return out
   }
+  // Resting pose for sections without an effect: eye level, a little back, a gentle drift.
+  const rest = (az0: number, az1: number) => set(az0 + (az1 - az0) * p, REST_POL, REST_DIST)
   switch (scene) {
-    case 'podcast': // on camera: a slow orbit under the flashes
-      return set(0.95 + p * 0.9, 1.28, 8.6)
+    case 'podcast': // resting, slow drift
+      return rest(0.95, 1.9)
     case 'about': // showroom light sweep along the flank
       return set(1.9 + p * 0.7, 1.32, 8.2)
-    case 'partners': // pull back to show the pellet vortex
-      return set(2.6 + p * 1.1, 1.12, 10.5, 0.9)
+    case 'partners': // resting, slow drift
+      return rest(2.6, 3.7)
     case 'products': // close orbit while the finish changes
       return set(3.7 + p * 2.3, 1.3, 7.6)
-    case 'warranty': // higher, wider: the sun arcs over
-      return set(6.0 + p * 0.6, 1.16, 9.8, 0.8)
+    case 'warranty': // resting, slow drift
+      return rest(6.0, 7.15)
     case 'installers': // low, ahead of the car as it drives at us
       return set(7.15 + p * 0.25, 1.42, 7.4, 0.55)
-    case 'band': // turntable while the gold scan passes
+    case 'band': // car moment: slow turntable under the studio lights
       return set(7.4 + p * 1.0, 1.36, 7.4)
     case 'contact': // parked, facing you, lights on
       return set(8.0, 1.4, 7.8, 0.55)
@@ -87,6 +89,10 @@ export function sceneView(scene: SceneName, p: number, aspect: number, out: View
       return set(0.72, 1.3, 7.2)
   }
 }
+
+/** Resting view (sections without a car effect). */
+const REST_POL = 1.3
+const REST_DIST = 8.4
 
 const _t = new THREE.Vector3()
 

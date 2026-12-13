@@ -1,4 +1,4 @@
-import { useMemo, useRef, type RefObject } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { page, type Finish, type SceneName } from './store'
@@ -47,54 +47,31 @@ type Props = {
   paint: THREE.MeshPhysicalMaterial
   glass: THREE.MeshPhysicalMaterial[]
   box: THREE.Box3
-  keyLight: RefObject<THREE.DirectionalLight | null>
-  hemi: RefObject<THREE.HemisphereLight | null>
   reduced: boolean
-  isMobile: boolean
 }
 
-const rand = THREE.MathUtils.randFloat
 const _m = new THREE.Matrix4()
-const _q = new THREE.Quaternion()
-const _e = new THREE.Euler()
-const _p = new THREE.Vector3()
-const _s = new THREE.Vector3()
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
-const NIGHT = new THREE.Color(0x070c1f)
-const DAY = new THREE.Color(0x1a2a52)
 
 /**
- * Everything that happens to the car after the hero, one effect per page section:
- *   podcast     photographer flashes ("on camera")
+ * What happens to the car after the hero. Sections not listed here (podcast, partners, warranty,
+ * the car moment) have no effect: the car rests under the studio lights while the camera drifts.
  *   about       a showroom light sweeping along the bodywork
- *   partners    a vortex of TPU pellets (the raw material)
  *   products    the car's finish follows the product row in view (gloss, high gloss, black, matte, tinted glass)
- *   warranty    days pass: the sun rises and sets over the car
  *   installers  the car drives: road markings stream past (HeroScene adds the dust)
  *   contact     parked, headlights on
  * All lights exist from the start (intensity 0 when idle) so nothing recompiles mid-scroll.
  */
-export function PageFx({ car, paint, glass, box, keyLight, hemi, reduced, isMobile }: Props) {
-  const scene = useThree((s) => s.scene)
+export function PageFx({ car, paint, glass, box, reduced }: Props) {
   const camera = useThree((s) => s.camera)
-  const st = useRef({ nextFlash: 0, flashAt: -9, road: 0, keyBase: -1, hemiBase: -1, pelletsOn: false, roadOn: false })
+  const st = useRef({ road: 0, roadOn: false })
 
   const fx = useMemo(() => {
     const group = new THREE.Group()
 
-    // podcast: flash bulb
-    const flash = new THREE.PointLight(0xffffff, 0, 14, 2)
-    const flashGlow = new THREE.Sprite(spriteMat(glow('rgba(220,235,255,0.9)')))
-    flashGlow.scale.setScalar(0.9)
-    group.add(flash, flashGlow)
-
     // about: sweeping showroom light
     const sweep = new THREE.PointLight(0xfff1dc, 0, 7, 2)
     group.add(sweep)
-
-    // warranty: the sun
-    const sun = new THREE.DirectionalLight(0xffd9a0, 0)
-    group.add(sun, sun.target)
 
     // contact: headlights
     const hx = box.max.x - 0.2
@@ -116,19 +93,6 @@ export function PageFx({ car, paint, glass, box, keyLight, hemi, reduced, isMobi
       return { spot, bulb, beam }
     })
 
-    // partners: TPU pellets
-    const N = isMobile ? 280 : 520
-    const pellets = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(1, 1),
-      new THREE.MeshStandardMaterial({ color: '#e7edf7', roughness: 0.3, metalness: 0.05 }),
-      N,
-    )
-    pellets.frustumCulled = false
-    // always drawn (zero scale when idle) so the shader compiles up front, not mid-scroll
-    for (let i = 0; i < N; i++) pellets.setMatrixAt(i, ZERO)
-    const pel = Array.from({ length: N }, () => ({ r: rand(2.5, 4.4), a: rand(0, Math.PI * 2), h: rand(0.1, 2.6), sp: rand(0.35, 0.8), s: rand(0.028, 0.045), spin: rand(0.5, 3) }))
-    group.add(pellets)
-
     // installers: road markings
     const LANES = [-1.6, 1.6]
     const PER = 11
@@ -141,8 +105,8 @@ export function PageFx({ car, paint, glass, box, keyLight, hemi, reduced, isMobi
     for (let i = 0; i < LANES.length * PER; i++) dashes.setMatrixAt(i, ZERO)
     group.add(dashes)
 
-    return { group, flash, flashGlow, sweep, sun, heads, beamMat, pellets, pel, dashes, LANES, PER, glassBase: glass.map((g) => ({ color: g.color.clone(), opacity: g.opacity, transmission: g.transmission })), paintBase: paint.color.clone() }
-  }, [box, glass, paint, isMobile])
+    return { group, sweep, heads, beamMat, dashes, LANES, PER, glassBase: glass.map((g) => ({ color: g.color.clone(), opacity: g.opacity, transmission: g.transmission })), paintBase: paint.color.clone() }
+  }, [box, glass, paint])
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -155,39 +119,9 @@ export function PageFx({ car, paint, glass, box, keyLight, hemi, reduced, isMobi
     }
     const W = weights
 
-    // podcast: flashes, at most ~2 a second
-    if (!reduced && W.podcast > 0.05 && now > S.nextFlash) {
-      S.flashAt = now
-      S.nextFlash = now + rand(0.5, 1.1)
-      const a = rand(0, Math.PI * 2)
-      fx.flash.position.set(Math.cos(a) * 4.2, rand(1.1, 2.8), Math.sin(a) * 4.2)
-      fx.flashGlow.position.copy(fx.flash.position)
-    }
-    const f = reduced ? 0 : W.podcast * Math.exp(-(now - S.flashAt) * 14)
-    fx.flash.intensity = f * 150
-    fx.flashGlow.material.opacity = f
-    fx.flashGlow.visible = f > 0.01
-
     // about: light sweeps along the flank on the camera's side
     fx.sweep.intensity = W.about * 55
     if (W.about > 0.01) fx.sweep.position.set(Math.sin(now * (reduced ? 0 : 0.7)) * 3.2, 2.3, camera.position.z > 0 ? 2.1 : -2.1)
-
-    // partners: pellet vortex, dropping in from above as the section arrives
-    const wp = W.partners
-    if (wp > 0.01 || S.pelletsOn) {
-      S.pelletsOn = wp > 0.01
-      const tighten = 1.12 - 0.22 * page.p * (page.scene === 'partners' ? 1 : 0)
-      fx.pel.forEach((q, i) => {
-        const ang = q.a + (reduced ? 0 : now * q.sp * (3 / q.r))
-        const r = q.r * tighten * (1 + (1 - wp) * 1.2)
-        _p.set(Math.cos(ang) * r, q.h + Math.sin(now * 1.3 + i) * 0.12 + (1 - wp) * 3, Math.sin(ang) * r * 0.8)
-        _e.set(now * q.spin, i, now * q.spin * 0.7)
-        _q.setFromEuler(_e)
-        _s.set(q.s, q.s * 0.8, q.s).multiplyScalar(wp)
-        fx.pellets.setMatrixAt(i, _m.compose(_p, _q, _s))
-      })
-      fx.pellets.instanceMatrix.needsUpdate = true
-    }
 
     // products: finish follows the product row in view (gloss outside the rows)
     const target = FINISHES[page.finish]
@@ -203,24 +137,6 @@ export function PageFx({ car, paint, glass, box, keyLight, hemi, reduced, isMobi
       g.opacity += ((target.tint ? 0.9 : b.opacity) - g.opacity) * kf
       g.transmission += ((target.tint ? 0.1 : b.transmission) - g.transmission) * kf
     })
-
-    // warranty: the sun rises and sets over the car (2.5 days across the section)
-    const ww = W.warranty
-    const a = -0.25 + (page.scene === 'warranty' ? page.p : page.scene === 'installers' || page.scene === 'band' || page.scene === 'contact' ? 1 : 0) * Math.PI * 2 * 2.5
-    const elev = Math.sin(a)
-    fx.sun.position.set(Math.cos(a) * 9, elev * 9, 4)
-    fx.sun.intensity = ww * Math.pow(Math.max(0, elev), 0.6) * 3 * Math.PI
-    fx.sun.color.setRGB(1, 0.62 + 0.36 * Math.max(0, elev), 0.32 + 0.6 * Math.max(0, elev))
-    if (keyLight.current && hemi.current) {
-      if (S.keyBase < 0) {
-        S.keyBase = keyLight.current.intensity
-        S.hemiBase = hemi.current.intensity
-      }
-      keyLight.current.intensity = S.keyBase * (1 - 0.8 * ww)
-      hemi.current.intensity = S.hemiBase * (1 - ww * 0.55 * (1 - Math.max(0, elev)))
-    }
-    if (scene.background instanceof THREE.Color) scene.background.copy(NIGHT).lerp(DAY, ww * Math.max(0, elev) * 0.8)
-    if (scene.fog) scene.fog.color.copy(scene.background as THREE.Color)
 
     // installers: road markings stream past the car, which bobs a little
     const wi = W.installers

@@ -63,7 +63,7 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
  * Story position comes from the page scroll (scrollStory); every effect is a pure function of it,
  * so the story plays forwards and backwards with the scrollbar.
  */
-export function HeroScene({ reduced, capture, isMobile = false }: Props) {
+export function HeroScene({ reduced, capture }: Props) {
   const { gl, scene, camera, size } = useThree()
   const gltf = useGLTF(CAR_URL)
 
@@ -268,8 +268,6 @@ export function HeroScene({ reduced, capture, isMobile = false }: Props) {
 
   const clock = useRef(0)
   const warm = useRef(false)
-  const keyLight = useRef<THREE.DirectionalLight>(null)
-  const hemi = useRef<THREE.HemisphereLight>(null)
   const view = useRef<View | null>(null)
   const want = useRef<View>({ az: 0, pol: 0, dist: 0, lx: 0, ly: 0 })
   const last = SCREENS.length
@@ -332,9 +330,6 @@ export function HeroScene({ reduced, capture, isMobile = false }: Props) {
     const seal = phase(q2, INSTALL.seal)
     rig.filmMat.uniforms.uP.value = u >= 2 ? 1 : smooth(seal)
     rig.filmMat.uniforms.uT.value = now
-    // car moment: a gold scan line runs nose to tail across the film
-    const scan = page.scene === 'band' ? THREE.MathUtils.smoothstep(page.p, 0.2, 0.8) : -1
-    rig.filmMat.uniforms.uScan.value = scan > 0 && scan < 1 ? THREE.MathUtils.lerp(rig.box.max.x + 0.2, rig.box.min.x - 0.2, scan) : -99
     rig.films.forEach((m) => (m.visible = filmOn || !hero))
     let slot = 0
     for (let i = storm.hits.length - 1; i >= 0 && slot < MAXH; i--) {
@@ -372,9 +367,8 @@ export function HeroScene({ reduced, capture, isMobile = false }: Props) {
 
   return (
     <>
-      <hemisphereLight ref={hemi} args={[0x8fa3d9, 0x05070f, 0.5 * Math.PI]} />
+      <hemisphereLight args={[0x8fa3d9, 0x05070f, 0.5 * Math.PI]} />
       <directionalLight
-        ref={keyLight}
         position={[5, 8, 4]}
         intensity={2.2 * Math.PI}
         castShadow
@@ -393,7 +387,7 @@ export function HeroScene({ reduced, capture, isMobile = false }: Props) {
       <FilmRoll car={rig.car} carTop={rig.box.max.y} />
       <primitive object={storm.group} />
       {!capture && (
-        <PageFx car={rig.car} paint={rig.paint} glass={rig.glass} box={rig.box} keyLight={keyLight} hemi={hemi} reduced={reduced} isMobile={isMobile} />
+        <PageFx car={rig.car} paint={rig.paint} glass={rig.glass} box={rig.box} reduced={reduced} />
       )}
     </>
   )
