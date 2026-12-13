@@ -233,7 +233,7 @@ html[data-stage='live'] .layer-diagram { display: none; }
 }
 /* no uppercase on the value: an uppercase µ renders as M */
 .xray-label__value { color: var(--color-mustard); font-variant-numeric: tabular-nums; letter-spacing: .04em; min-width: 5.2ch; text-align: right; text-transform: none; }
-.xray-caption { width: 15ch; font: 500 11px/1.35 var(--font-sans); letter-spacing: .04em; color: var(--color-steel); }
+.xray-caption { width: 17ch; padding: 6px 9px; background: rgb(7 12 31 / .72); font: 500 11px/1.35 var(--font-sans); letter-spacing: .04em; color: var(--color-bone); }
 
 /* Film finder and compare view (sections/FilmTools.tsx), above the product rows */
 .film-tools { padding: 24px; background: rgb(7 12 31 / .86); border: 1px solid rgb(236 231 220 / .08); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
