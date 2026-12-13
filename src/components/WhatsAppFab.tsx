@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react'
 import { whatsappHref } from '../config/site'
 import { WhatsAppIcon } from './Icons'
 
-/** Sticky WhatsApp button, mobile only. Appears once the visitor scrolls past the first screen's CTAs. */
+/**
+ * Sticky WhatsApp button, mobile only. Appears once the hero's scroll story is over: during the story it would
+ * sit on top of the story's text, and the hero has its own Find an installer buttons.
+ */
 export function WhatsAppFab() {
   const [show, setShow] = useState(false)
   useEffect(() => {
-    const onScroll = () => setShow(window.scrollY > window.innerHeight * 0.8)
+    const onScroll = () => {
+      const hero = document.getElementById('home')
+      setShow(hero ? hero.getBoundingClientRect().bottom < window.innerHeight * 0.5 : window.scrollY > window.innerHeight * 0.8)
+    }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)

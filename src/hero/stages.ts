@@ -31,8 +31,18 @@ export const INTRO_OUT = [0.004, 0.04] as const
 export const ACT1_IN = [0.045, 0.1] as const
 export const ACT1_OUT = [0.72, 0.88] as const
 
+/**
+ * Screen 2's first beat: after the rewind, raw TPU pellets stream in and condense into the film roll.
+ * Shown as its own text panel before screen 2's install text.
+ */
+export const RAW_MATERIAL = {
+  head: 'Made from premium TPU.',
+  /** index of the word coloured gold */
+  accent: 2,
+  sub: 'Our film starts as raw TPU from Huntsman, BASF, Lubrizol, Ashland, Argotec and Mitsui Chemicals.',
+}
+
 export type Screen = {
-  step: string
   head: string
   /** index of a headline word to colour (red without film, mustard with) */
   accent?: number
@@ -42,19 +52,16 @@ export type Screen = {
 
 export const SCREENS: Screen[] = [
   {
-    step: '01 / Without film',
     head: 'Every drive chips your paint.',
     accent: 2,
     tone: 'bad',
     sub: 'Dust, grit and gravel hit the front of your car at road speed. Each one leaves its mark.',
   },
   {
-    step: '02 / The install',
     head: 'Cut from the roll. Sealed to the car.',
-    sub: 'Rewind to fresh paint. Then a sheet of optically clear Armure film, cut to size and laid over every panel.',
+    sub: 'A sheet of optically clear Armure film, cut to size and laid over every panel.',
   },
   {
-    step: '03 / With Armure PPF',
     head: 'Same stones. Zero chips.',
     accent: 2,
     tone: 'good',
@@ -86,18 +93,19 @@ export const STORM_HITS = 60
 /**
  * Screen 2 phases, as fractions of that screen's scroll.
  * First a rewind: screen 1's storm plays backwards (stones lift off the paint, chips vanish), back to fresh paint.
- * Then the roll drops in and unrolls a sheet over the car, a blade cuts it, the roll leaves,
+ * Then raw TPU pellets stream in and condense into the roll (`form`; the roll grows over the second half),
+ * the roll unrolls a sheet over the car, a blade cuts it, the roll leaves,
  * the piece slides over the car and drapes onto it, and the film shader's gold sweep seals it on.
  */
 export const INSTALL = {
-  rewind: [0, 0.16],
-  rollIn: [0.17, 0.29],
-  unroll: [0.27, 0.5],
-  cut: [0.5, 0.6],
-  rollOut: [0.6, 0.7],
-  slide: [0.61, 0.72],
-  drape: [0.68, 0.84],
-  seal: [0.83, 0.97],
+  rewind: [0, 0.14],
+  form: [0.12, 0.38],
+  unroll: [0.37, 0.55],
+  cut: [0.55, 0.63],
+  rollOut: [0.63, 0.72],
+  slide: [0.64, 0.74],
+  drape: [0.7, 0.85],
+  seal: [0.84, 0.97],
 } as const
 
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))

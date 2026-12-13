@@ -18,9 +18,19 @@ const R = 0.3
 const ROLL_LEN = 2.4
 /** Height of the sheet above the roof while it unrolls. */
 const LIFT = 0.95
+/** Raw TPU pellets that condense into the roll (screen 2's first beat). */
+const PELLETS = 260
+const PELLETS_TOUCH = 140
 /** Heightmap resolution (rendered once from above, then sampled bilinearly). */
 const HX = 64
 const HZ = 28
+
+const _m = new THREE.Matrix4()
+const _q = new THREE.Quaternion()
+const _e = new THREE.Euler()
+const _p = new THREE.Vector3()
+const _s = new THREE.Vector3()
+const _zero = new THREE.Matrix4().makeScale(0, 0, 0)
 
 function gridTexture() {
   const c = document.createElement('canvas')
@@ -164,9 +174,34 @@ export function FilmRoll({ car, carTop, isTouch }: Props) {
     // the parts that leave with the roll after the cut
     const feed = new THREE.Group()
     feed.add(roll, stub)
-    group.add(piece, feed, line, tip)
 
-    return { group, sheetY, piece, pieceGeo, pieceMat, base, clip, stub, stubMat, feed, roll, spin, wound, core, bands, bandMat, seam, line, tip, hmap: null as Float32Array | null, key: '', warm: false }
+    // raw TPU pellets: clear lentils that stream in from ahead of the car and condense into the roll
+    const np = isTouch ? PELLETS_TOUCH : PELLETS
+    const pellets = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 10, 8).scale(1, 0.6, 1),
+      // clear, glassy look without a transmission pass: low opacity, sharp reflections of the studio panels
+      new THREE.MeshStandardMaterial({ color: '#cfdcf0', roughness: 0.04, metalness: 0.1, envMapIntensity: 2.2, transparent: true, opacity: 0.62, depthWrite: false }),
+      np,
+    )
+    pellets.frustumCulled = false
+    const rand = THREE.MathUtils.randFloat
+    const rollCentre = new THREE.Vector3(ROLL_X, sheetY + R, 0)
+    const pel = Array.from({ length: np }, (_, i) => {
+      const a = rand(0, Math.PI * 2)
+      return {
+        start: new THREE.Vector3(rand(6.5, 11), rand(1.2, 5), rand(-3.5, 3.5)),
+        // a point on the finished roll's surface
+        end: rollCentre.clone().add(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, rand(-ROLL_LEN / 2, ROLL_LEN / 2) * 0.96)),
+        delay: (i / np) * 0.42 + rand(0, 0.08),
+        size: rand(0.03, 0.05),
+        swirl: rand(0.5, 1.3),
+        phase: rand(0, Math.PI * 2),
+        spin: new THREE.Vector3(rand(2, 8), rand(2, 8), rand(2, 8)),
+      }
+    })
+    group.add(piece, feed, line, tip, pellets)
+
+    return { group, sheetY, piece, pieceGeo, pieceMat, base, clip, stub, stubMat, feed, roll, spin, wound, core, bands, bandMat, seam, line, tip, pellets, pel, hmap: null as Float32Array | null, key: '', warm: false }
   }, [carTop, isTouch])
 
   /**
@@ -267,7 +302,9 @@ export function FilmRoll({ car, carTop, isTouch }: Props) {
     if (!on) return
     const now = frames.t
 
-    const rollIn = 1 - Math.pow(1 - phase(q, INSTALL.rollIn), 3)
+    const form = phase(q, INSTALL.form)
+    // the roll grows out of the arriving pellets over the second half of the beat
+    const grow = smooth(phase(form, [0.45, 1]))
     const unroll = easeInOut(phase(q, INSTALL.unroll))
     const cut = easeInOut(phase(q, INSTALL.cut))
     const rollOut = easeInOut(phase(q, INSTALL.rollOut))
@@ -275,16 +312,37 @@ export function FilmRoll({ car, carTop, isTouch }: Props) {
     const drape = phase(q, INSTALL.drape)
     const seal = phase(q, INSTALL.seal)
 
-    // roll: drops in, spins as it pays out film, leaves after the cut
+    // pellets: fade in where they start, swirl towards the roll, shrink into it as they arrive
+    B.pellets.visible = form > 0 && form < 1
+    if (B.pellets.visible) {
+      B.pel.forEach((p, i) => {
+        const t = THREE.MathUtils.clamp((form - p.delay) / 0.5, 0, 1)
+        const s = p.size * smooth(Math.min(1, t * 5)) * (1 - smooth(phase(t, [0.8, 1])))
+        if (s <= 0) return B.pellets.setMatrixAt(i, _zero)
+        const e = easeInOut(t)
+        const arc = Math.sin(Math.PI * t) * p.swirl
+        _p.lerpVectors(p.start, p.end, e)
+        _p.x += Math.cos(t * 5 + p.phase) * arc * 0.6
+        _p.y += Math.sin(t * 5 + p.phase) * arc * 0.5 + arc * 0.4
+        _e.set(p.spin.x * t, p.spin.y * t, p.spin.z * t)
+        _q.setFromEuler(_e)
+        _s.setScalar(s)
+        B.pellets.setMatrixAt(i, _m.compose(_p, _q, _s))
+      })
+      B.pellets.instanceMatrix.needsUpdate = true
+    }
+
+    // roll: grows out of the pellets, spins as it pays out film, leaves after the cut
     const shown = L * unroll
     const radius = R * Math.sqrt(1 - 0.45 * unroll)
-    B.feed.position.set(rollOut * 2.6, B.sheetY + (1 - rollIn) * 3.2 + rollOut * 1.6, 0)
+    B.feed.position.set(rollOut * 2.6, B.sheetY + rollOut * 1.6, 0)
     B.roll.position.set(ROLL_X, radius, 0)
+    B.roll.scale.setScalar(Math.max(0.001, grow))
     B.wound.scale.set(radius, radius, 1)
     B.bands.forEach((b) => b.scale.set(radius + 0.004, radius + 0.004, 1))
     B.seam.position.set(0, radius, 0)
     B.spin.rotation.z = -shown / R
-    const rollAlpha = rollIn * (1 - rollOut)
+    const rollAlpha = Math.min(1, grow * 3) * (1 - rollOut)
     ;(B.wound.material as THREE.MeshPhysicalMaterial).opacity = 0.92 * rollAlpha
     ;(B.core.material as THREE.MeshStandardMaterial).opacity = rollAlpha
     B.bandMat.opacity = rollAlpha
